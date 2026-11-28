@@ -1,0 +1,796 @@
+/* ==========================================================================
+   app.js — Resume Builder logic
+   --------------------------------------------------------------------------
+   How it works (in one paragraph):
+   1. DATA     — one plain JS object `state` holds everything on the resume.
+   2. INPUT    — form fields carry a `data-path` (e.g. "personal.email") and
+                 write straight into `state` through a tiny get/set helper.
+   3. RENDER   — `renderResume()` reads `state` and rebuilds the A4 preview.
+   4. SAVE     — every change is stored in localStorage after a short delay.
+   The repeatable sections (experience, education, skills, projects) are
+   rendered from small "template" builders, so adding a new item is just
+   one object pushed into an array.
+   ========================================================================== */
+
+(function () {
+  'use strict';
+
+  /* ----------------------------------------------------------------------
+     0. Constants and element references
+     ---------------------------------------------------------------------- */
+  const STORAGE_KEY = 'resume-builder:data:v1';
+  const THEME_KEY = 'resume-builder:theme';   // 'light' | 'dark'
+
+  const els = {
+    form: document.querySelector('.form-panel'),
+    resume: document.getElementById('resume'),
+    templateSelect: document.getElementById('template-select'),
+    accentInput: document.getElementById('accent-input'),
+    saveStatus: document.getElementById('save-status'),
+    saveDot: document.getElementById('save-dot'),
+    btnSample: document.getElementById('btn-sample'),
+    btnReset: document.getElementById('btn-reset'),
+    btnPrint: document.getElementById('btn-print'),
+    btnExport: document.getElementById('btn-export'),
+    btnImport: document.getElementById('btn-import'),
+    importFile: document.getElementById('import-file'),
+    themeToggle: document.getElementById('theme-toggle'),
+    experienceList: document.getElementById('experience-list'),
+    educationList: document.getElementById('education-list'),
+    skillsList: document.getElementById('skills-list'),
+    projectsList: document.getElementById('projects-list')
+  };
+
+  const LIMITS = { summary: 400 };
+
+  /* ----------------------------------------------------------------------
+     1. State
+     ---------------------------------------------------------------------- */
+
+  /** Blank resume — the starting point for "Reset". */
+  function blankResume() {
+    return {
+      template: 'classic',
+      accent: '#2563eb',
+      personal: {
+        fullName: '', jobTitle: '', email: '', phone: '',
+        location: '', website: '', links: ''
+      },
+      summary: '',
+      experience: [],
+      education: [],
+      skills: [],
+      projects: []
+    };
+  }
+
+  /** Fill in any key the loaded data is missing (keeps old saves working). */
+  function normalize(data) {
+    const base = blankResume();
+    const merged = Object.assign({}, base, data || {});
+    merged.personal = Object.assign({}, base.personal, data && data.personal);
+    ['experience', 'education', 'skills', 'projects'].forEach(function (key) {
+      if (!Array.isArray(merged[key])) merged[key] = [];
+    });
+    return merged;
+  }
+
+  let state = blankResume();
+  let saveTimer = null;
+
+  /* ----------------------------------------------------------------------
+     2. Small helpers
+     ---------------------------------------------------------------------- */
+
+  /** Read a deep value: getPath(state, 'personal.email') */
+  function getPath(obj, path) {
+    return path.split('.').reduce(function (acc, key) {
+      return acc == null ? undefined : acc[key];
+    }, obj);
+  }
+
+  /** Write a deep value. */
+  function setPath(obj, path, value) {
+    const keys = path.split('.');
+    const last = keys.pop();
+    const target = keys.reduce(function (acc, key) {
+      if (typeof acc[key] !== 'object' || acc[key] === null) acc[key] = {};
+      return acc[key];
+    }, obj);
+    target[last] = value;
+  }
+
+  /** Escape user text before it goes into innerHTML. Prevents broken markup. */
+  function esc(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  /** "  hello  " -> "hello"; anything falsy -> "" */
+  function clean(value) {
+    return String(value == null ? '' : value).trim();
+  }
+
+  /** Join non-empty parts with a separator: joinParts(['A','','B'], ' · ') */
+  function joinParts(parts, sep) {
+    return parts.map(clean).filter(Boolean).join(sep);
+  }
+
+  /** Build a date range like "Jul 2024 – Present". */
+  function dateRange(start, end) {
+    const from = clean(start);
+    const to = clean(end);
+    if (from && to) return from + ' – ' + to;
+    return from || to;
+  }
+
+  /** Split a textarea into bullet lines (one per line, "- " prefixes removed). */
+  function toBullets(text) {
+    return String(text || '')
+      .split(/\r?\n/)
+      .map(function (line) { return line.replace(/^\s*[-•*]\s*/, '').trim(); })
+      .filter(Boolean);
+  }
+
+  /* ----------------------------------------------------------------------
+     3. Persistence (localStorage, with a debounce so typing stays smooth)
+     ---------------------------------------------------------------------- */
+
+  function save() {
+    els.saveDot.classList.add('saving');
+    els.saveStatus.textContent = 'Saving…';
+
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        els.saveDot.classList.remove('saving');
+        els.saveStatus.textContent = 'Saved';
+      } catch (err) {
+        els.saveDot.classList.remove('saving');
+        els.saveStatus.textContent = 'Could not save (storage full or blocked)';
+        console.warn('Save failed:', err);
+      }
+    }, 400);
+  }
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return blankResume();
+      return normalize(JSON.parse(raw));
+    } catch (err) {
+      console.warn('Saved data was unreadable, starting fresh.', err);
+      return blankResume();
+    }
+  }
+
+  /* ----------------------------------------------------------------------
+     4. Rendering the resume preview
+     ---------------------------------------------------------------------- */
+
+  /** Section wrapper. Returns '' when there is nothing to show. */
+  function section(title, inner) {
+    if (!inner) return '';
+    return (
+      '<section class="res-section">' +
+        '<h2 class="res-section-title">' + esc(title) + '</h2>' +
+        inner +
+      '</section>'
+    );
+  }
+
+  /** Does this look like a web address rather than an email? */
+  function looksLikeUrl(value) {
+    return /^[\w.-]+\.[a-z]{2,}(\/\S*)?$/i.test(value) && value.indexOf('@') === -1;
+  }
+
+  /** Turn one contact value into a span, as a link when it is a URL. */
+  function contactItem(value) {
+    const text = clean(value);
+    if (!text) return '';
+
+    if (looksLikeUrl(text)) {
+      const href = /^https?:\/\//i.test(text) ? text : 'https://' + text;
+      return '<span><a href="' + esc(href) + '" target="_blank" rel="noopener">' +
+             esc(text) + '</a></span>';
+    }
+    return '<span>' + esc(text) + '</span>';
+  }
+
+  /**
+   * Contact line.
+   *
+   * Only the website and links fields are comma-separated lists — they are the
+   * two places where a user naturally pastes several addresses. Everything else
+   * is a single value that may legitimately contain a comma ("Bhavnagar,
+   * Gujarat, India"), so splitting those would break the location into pieces.
+   */
+  function renderContact(p) {
+    const splitList = function (value) {
+      return String(value || '')
+        .split(/[,;]/)
+        .map(function (part) { return part.trim(); })
+        .filter(Boolean);
+    };
+
+    const single = function (value) {
+      const text = clean(value);
+      return text ? [text] : [];
+    };
+
+    const items = []
+      .concat(single(p.email), single(p.phone), single(p.location))
+      .concat(splitList(p.website), splitList(p.links));
+
+    if (!items.length) return '';
+
+    return (
+      '<div class="res-contact">' +
+        items.map(contactItem).join('') +
+      '</div>'
+    );
+  }
+
+  function renderExperience(list) {
+    const items = list.filter(function (job) {
+      return clean(job.role) || clean(job.company);
+    });
+
+    if (!items.length) return '';
+
+    return items.map(function (job) {
+      const bullets = toBullets(job.summary);
+      const bulletHtml = bullets.length
+        ? '<ul class="res-bullets">' +
+            bullets.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') +
+          '</ul>'
+        : '';
+
+      return (
+        '<div class="res-item">' +
+          '<div class="res-item-head">' +
+            '<div>' +
+              '<div class="res-item-title">' + esc(clean(job.role) || clean(job.company)) + '</div>' +
+              '<div class="res-item-sub">' +
+                esc(joinParts([job.company, job.location], ' · ')) +
+              '</div>' +
+            '</div>' +
+            '<div class="res-item-meta">' + esc(dateRange(job.start, job.end)) + '</div>' +
+          '</div>' +
+          bulletHtml +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  function renderEducation(list) {
+    const items = list.filter(function (edu) {
+      return clean(edu.degree) || clean(edu.school);
+    });
+
+    if (!items.length) return '';
+
+    return items.map(function (edu) {
+      return (
+        '<div class="res-item">' +
+          '<div class="res-item-head">' +
+            '<div>' +
+              '<div class="res-item-title">' + esc(clean(edu.degree) || clean(edu.school)) + '</div>' +
+              '<div class="res-item-sub">' +
+                esc(joinParts([edu.school, edu.location], ' · ')) +
+              '</div>' +
+            '</div>' +
+            '<div class="res-item-meta">' + esc(dateRange(edu.start, edu.end)) + '</div>' +
+          '</div>' +
+          (clean(edu.details)
+            ? '<div class="res-para">' + esc(clean(edu.details)) + '</div>'
+            : '') +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  function renderSkills(list) {
+    const items = list.filter(function (group) {
+      return clean(group.category) || clean(group.items);
+    });
+
+    if (!items.length) return '';
+
+    return (
+      '<div class="res-skills">' +
+        items.map(function (group) {
+          const cat = clean(group.category);
+          const items = clean(group.items);
+          return '<div class="res-skill-row">' +
+                   (cat ? '<b>' + esc(cat) + '</b>' : '') +
+                   (cat && items ? ' ' : '') +
+                   '<span>' + esc(items) + '</span>' +
+                 '</div>';
+        }).join('') +
+      '</div>'
+    );
+  }
+
+  function renderProjects(list) {
+    const items = list.filter(function (project) {
+      return clean(project.name) || clean(project.description);
+    });
+
+    if (!items.length) return '';
+
+    return items.map(function (project) {
+      return (
+        '<div class="res-item">' +
+          '<div class="res-item-head">' +
+            '<div>' +
+              '<div class="res-item-title">' + esc(clean(project.name)) + '</div>' +
+              (clean(project.tech)
+                ? '<div class="res-item-sub">' + esc(clean(project.tech)) + '</div>'
+                : '') +
+            '</div>' +
+            '<div class="res-item-meta">' + esc(clean(project.link)) + '</div>' +
+          '</div>' +
+          (clean(project.description)
+            ? '<div class="res-para">' + esc(clean(project.description)) + '</div>'
+            : '') +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  /** Rebuild the whole preview from `state`. */
+  function renderResume() {
+    const p = state.personal || {};
+    const hasAnything = clean(p.fullName) || clean(state.summary) ||
+      state.experience.length || state.education.length ||
+      state.skills.length || state.projects.length;
+
+    els.resume.className = 'resume template-' + (state.template || 'classic');
+    // --resume-accent, not --accent: the resume keeps its own colour no matter
+    // which UI theme is active (see style.css §6).
+    els.resume.style.setProperty('--resume-accent', state.accent || '#2563eb');
+
+    if (!hasAnything) {
+      els.resume.innerHTML =
+        '<div class="res-placeholder">' +
+          '<p>Your resume will appear here.<br>' +
+          'Start typing on the left, or click <b>Load sample</b>.</p>' +
+        '</div>';
+      return;
+    }
+
+    els.resume.innerHTML =
+      '<header class="res-header">' +
+        '<h1 class="res-name">' + esc(clean(p.fullName) || 'Your Name') + '</h1>' +
+        (clean(p.jobTitle) ? '<p class="res-role">' + esc(clean(p.jobTitle)) + '</p>' : '') +
+        renderContact(p) +
+      '</header>' +
+
+      section('Summary', clean(state.summary)
+        ? '<p class="res-para">' + esc(clean(state.summary)) + '</p>'
+        : '') +
+
+      section('Experience', renderExperience(state.experience)) +
+      section('Education', renderEducation(state.education)) +
+      section('Skills', renderSkills(state.skills)) +
+      section('Projects', renderProjects(state.projects));
+  }
+
+  /* ----------------------------------------------------------------------
+     5. Form: repeatable sections
+     ---------------------------------------------------------------------- */
+
+  /** Field config per repeatable section. */
+  const SECTIONS = {
+    experience: {
+      listEl: els.experienceList,
+      title: 'Experience',
+      blank: function () {
+        return { role: '', company: '', location: '', start: '', end: '', summary: '' };
+      },
+      label: function (item, index) {
+        return clean(item.role) || 'Experience ' + (index + 1);
+      },
+      fields: function (item) {
+        return (
+          '<div class="repeat-row">' +
+            field('Job title', 'role', item.role, 'Frontend Developer') +
+            field('Company', 'company', item.company, 'Nexa Softtech') +
+          '</div>' +
+          '<div class="repeat-row three">' +
+            field('Location', 'location', item.location, 'Ahmedabad') +
+            field('Start', 'start', item.start, 'Jul 2024') +
+            field('End', 'end', item.end, 'Present') +
+          '</div>' +
+          '<label class="field">' +
+            '<span>Highlights — one per line</span>' +
+            '<textarea rows="4" data-index-field="summary" placeholder="Built the customer dashboard used by 12,000 users">' +
+              esc(item.summary) +
+            '</textarea>' +
+          '</label>'
+        );
+      }
+    },
+
+    education: {
+      listEl: els.educationList,
+      title: 'Education',
+      blank: function () {
+        return { degree: '', school: '', location: '', start: '', end: '', details: '' };
+      },
+      label: function (item, index) {
+        return clean(item.degree) || 'Education ' + (index + 1);
+      },
+      fields: function (item) {
+        return (
+          '<div class="repeat-row">' +
+            field('Degree', 'degree', item.degree, 'B.E. Computer Engineering') +
+            field('School', 'school', item.school, 'GTU') +
+          '</div>' +
+          '<div class="repeat-row three">' +
+            field('Location', 'location', item.location, 'Gujarat') +
+            field('Start', 'start', item.start, '2020') +
+            field('End', 'end', item.end, '2024') +
+          '</div>' +
+          field('Details (optional)', 'details', item.details, 'CGPA 8.4 / 10')
+        );
+      }
+    },
+
+    skills: {
+      listEl: els.skillsList,
+      title: 'Skill group',
+      blank: function () { return { category: '', items: '' }; },
+      label: function (item) { return clean(item.category) || 'Skill group'; },
+      fields: function (item) {
+        return (
+          field('Category', 'category', item.category, 'Languages') +
+          field('Skills (comma separated)', 'items', item.items, 'HTML, CSS, JavaScript')
+        );
+      }
+    },
+
+    projects: {
+      listEl: els.projectsList,
+      title: 'Project',
+      blank: function () {
+        return { name: '', tech: '', link: '', description: '' };
+      },
+      label: function (item) { return clean(item.name) || 'Project'; },
+      fields: function (item) {
+        return (
+          '<div class="repeat-row">' +
+            field('Project name', 'name', item.name, 'Resume Builder') +
+            field('Tech used', 'tech', item.tech, 'HTML, CSS, JavaScript') +
+          '</div>' +
+          field('Link (optional)', 'link', item.link, 'github.com/you/project') +
+          '<label class="field">' +
+            '<span>Description</span>' +
+            '<textarea rows="3" data-index-field="description" placeholder="What it does and what you learned">' +
+              esc(item.description) +
+            '</textarea>' +
+          '</label>'
+        );
+      }
+    }
+  };
+
+  /** One labelled text input, used by the builders above. */
+  function field(label, fieldName, value, placeholder) {
+    return (
+      '<label class="field">' +
+        '<span>' + esc(label) + '</span>' +
+        '<input type="text" data-index-field="' + esc(fieldName) + '" ' +
+               'value="' + esc(value) + '" ' +
+               'placeholder="' + esc(placeholder || '') + '" />' +
+      '</label>'
+    );
+  }
+
+  /** Rebuild the whole form list for one section. */
+  function renderSection(sectionKey) {
+    const config = SECTIONS[sectionKey];
+    const items = state[sectionKey];
+
+    if (!items.length) {
+      config.listEl.innerHTML =
+        '<div class="empty-note">Nothing added yet.</div>';
+      return;
+    }
+
+    config.listEl.innerHTML = items.map(function (item, index) {
+      return (
+        '<div class="repeat-item" data-index="' + index + '">' +
+          '<div class="repeat-item-head">' +
+            '<span class="repeat-item-title">' + esc(config.label(item, index)) + '</span>' +
+            '<button type="button" class="btn icon" data-remove="' + sectionKey + '" ' +
+                    'data-remove-index="' + index + '" title="Remove" ' +
+                    'aria-label="Remove this item">×</button>' +
+          '</div>' +
+          config.fields(item) +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  function renderAllSections() {
+    Object.keys(SECTIONS).forEach(renderSection);
+  }
+
+  /* ----------------------------------------------------------------------
+     6. Form: fill the plain fields from state
+     ---------------------------------------------------------------------- */
+
+  function syncFormFromState() {
+    // Every element with data-path shows the matching state value.
+    document.querySelectorAll('[data-path]').forEach(function (input) {
+      const value = getPath(state, input.dataset.path);
+      input.value = value == null ? '' : value;
+    });
+
+    els.templateSelect.value = state.template || 'classic';
+    els.accentInput.value = state.accent || '#2563eb';
+
+    updateCounters();
+    renderAllSections();
+  }
+
+  function updateCounters() {
+    document.querySelectorAll('[data-counter-for]').forEach(function (counter) {
+      const target = document.querySelector('[data-path="' + counter.dataset.counterFor + '"]');
+      const limit = LIMITS[counter.dataset.counterFor];
+      if (!target || !limit) return;
+      const used = target.value.length;
+      counter.textContent = used + ' / ' + limit + ' characters';
+      counter.style.color = used > limit ? '#c2382f' : '';
+    });
+  }
+
+  /* ----------------------------------------------------------------------
+     7. Events
+     ---------------------------------------------------------------------- */
+
+  // --- plain fields (name, email, summary, ...) ---
+  els.form.addEventListener('input', function (event) {
+    const target = event.target;
+
+    // A field inside a repeatable item
+    if (target.dataset.indexField) {
+      const itemEl = target.closest('.repeat-item');
+      if (!itemEl) return;
+      const index = Number(itemEl.dataset.index);
+      const key = itemEl.parentElement.id.replace('-list', '');
+      if (!state[key] || !state[key][index]) return;
+
+      state[key][index][target.dataset.indexField] = target.value;
+
+      // Keep the item heading in step with the title field.
+      const headLabel = itemEl.querySelector('.repeat-item-title');
+      if (headLabel) {
+        headLabel.textContent = SECTIONS[key].label(state[key][index], index);
+      }
+
+      renderResume();
+      save();
+      return;
+    }
+
+    // A plain field with data-path
+    if (target.dataset.path) {
+      setPath(state, target.dataset.path, target.value);
+      if (LIMITS[target.dataset.path]) updateCounters();
+      renderResume();
+      save();
+    }
+  });
+
+  // --- template + accent ---
+  els.templateSelect.addEventListener('change', function () {
+    state.template = els.templateSelect.value;
+    renderResume();
+    save();
+  });
+
+  els.accentInput.addEventListener('input', function () {
+    state.accent = els.accentInput.value;
+    renderResume();
+    save();
+  });
+
+  // --- add / remove repeatable items (event delegation) ---
+  document.addEventListener('click', function (event) {
+    const addBtn = event.target.closest('[data-add]');
+    if (addBtn) {
+      const key = addBtn.dataset.add;
+      state[key].push(SECTIONS[key].blank());
+      renderSection(key);
+      // Focus the first input of the new card so typing can start immediately.
+      const lastCard = SECTIONS[key].listEl.lastElementChild;
+      const firstInput = lastCard && lastCard.querySelector('input, textarea');
+      if (firstInput) firstInput.focus();
+      renderResume();
+      save();
+      return;
+    }
+
+    const removeBtn = event.target.closest('[data-remove]');
+    if (removeBtn) {
+      const key = removeBtn.dataset.remove;
+      const index = Number(removeBtn.dataset.removeIndex);
+      state[key].splice(index, 1);
+      renderSection(key);
+      renderResume();
+      save();
+    }
+  });
+
+  // --- toolbar buttons ---
+  els.btnSample.addEventListener('click', function () {
+    if (state.personal.fullName && !confirm('Replace the current resume with the sample?')) return;
+    state = normalize(window.SAMPLE_RESUME);
+    syncFormFromState();
+    renderResume();
+    save();
+    flash('Sample resume loaded');
+  });
+
+  els.btnReset.addEventListener('click', function () {
+    if (!confirm('Clear all fields and start a blank resume?')) return;
+    state = blankResume();
+    syncFormFromState();
+    renderResume();
+    save();
+  });
+
+  els.btnPrint.addEventListener('click', function () {
+    window.print();
+  });
+
+  // --- JSON export / import (a simple backup) ---
+  els.btnExport.addEventListener('click', function () {
+    const data = JSON.stringify(state, null, 2);
+    const blob = new Blob([data], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const name = clean(state.personal.fullName).toLowerCase().replace(/\s+/g, '-') || 'resume';
+    link.href = url;
+    link.download = name + '.json';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    flash('JSON downloaded');
+  });
+
+  els.btnImport.addEventListener('click', function () {
+    els.importFile.click();
+  });
+
+  els.importFile.addEventListener('change', function () {
+    const file = els.importFile.files && els.importFile.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function () {
+      try {
+        state = normalize(JSON.parse(String(reader.result)));
+        syncFormFromState();
+        renderResume();
+        save();
+        flash('Resume imported');
+      } catch (err) {
+        alert('That file could not be read as resume JSON.');
+      }
+      els.importFile.value = '';
+    };
+    reader.readAsText(file);
+  });
+
+  // Keyboard shortcut: Ctrl/Cmd + P is handled by the browser, but we add
+  // Ctrl/Cmd + S as a friendly "save now" that never hits a server.
+  document.addEventListener('keydown', function (event) {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      clearTimeout(saveTimer);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        flash('Saved');
+      } catch (err) { /* ignore */ }
+    }
+  });
+
+  /** Show a short message in the autosave row. */
+  function flash(message) {
+    const original = 'Saved';
+    els.saveStatus.textContent = message;
+    setTimeout(function () { els.saveStatus.textContent = original; }, 1600);
+  }
+
+  /* ----------------------------------------------------------------------
+     8. Theme (dark mode)
+
+     The <html data-theme="..."> attribute is the single switch; all colours
+     for the UI live in the :root[data-theme="dark"] block in style.css.
+     This block only decides WHICH value that attribute holds and keeps the
+     button's label in sync.
+
+     Precedence: saved choice > OS preference > light.
+     ---------------------------------------------------------------------- */
+
+  const THEME_META = {
+    light: { icon: '🌙', label: 'Dark',  title: 'Switch to dark theme' },
+    dark:  { icon: '☀️', label: 'Light', title: 'Switch to light theme' }
+  };
+
+  function currentTheme() {
+    return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  }
+
+  /** Paint the button to match the active theme (icon, label, a11y state). */
+  function syncThemeToggle() {
+    const theme = currentTheme();
+    const meta = THEME_META[theme];
+
+    els.themeToggle.querySelector('.theme-icon').textContent = meta.icon;
+    els.themeToggle.querySelector('.theme-label').textContent = meta.label;
+    els.themeToggle.setAttribute('title', meta.title);
+    // aria-pressed reflects the state the button controls (dark = on).
+    els.themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+  }
+
+  /** Apply a theme, remember it, and repaint the button. */
+  function setTheme(theme) {
+    const next = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', next);
+    try {
+      localStorage.setItem(THEME_KEY, next);
+    } catch (err) {
+      // Private mode / storage blocked: the theme still works for this session.
+    }
+    syncThemeToggle();
+  }
+
+  function toggleTheme() {
+    setTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+  }
+
+  els.themeToggle.addEventListener('click', toggleTheme);
+
+  // Keyboard shortcut: Ctrl/Cmd + Shift + D
+  document.addEventListener('keydown', function (event) {
+    if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'd') {
+      event.preventDefault();
+      toggleTheme();
+    }
+  });
+
+  // Follow the OS only while the user has not made an explicit choice.
+  const media = window.matchMedia('(prefers-color-scheme: dark)');
+  const onSystemChange = function (event) {
+    let saved = null;
+    try { saved = localStorage.getItem(THEME_KEY); } catch (err) { /* ignore */ }
+    if (!saved) {
+      document.documentElement.setAttribute('data-theme', event.matches ? 'dark' : 'light');
+      syncThemeToggle();
+    }
+  };
+  if (typeof media.addEventListener === 'function') {
+    media.addEventListener('change', onSystemChange);
+  } else if (typeof media.addListener === 'function') {
+    media.addListener(onSystemChange);   // older Safari
+  }
+
+  /* ----------------------------------------------------------------------
+     9. Boot
+     ---------------------------------------------------------------------- */
+  state = load();
+  syncFormFromState();
+  renderResume();
+  syncThemeToggle();   // the theme itself was applied by the inline <head> script
+})();

@@ -1,0 +1,810 @@
+/* ==========================================================================
+   Resume Builder — style.css
+   Sections:
+     1. Design tokens
+     2. Base / reset
+     3. Top bar
+     4. Layout (form + preview)
+     5. Form panel
+     6. Live preview paper
+     7. Resume templates (classic / modern / compact)
+     8. Empty / placeholder states
+     9. Responsive
+    10. Print (A4 PDF output)
+   ========================================================================== */
+
+/* ---------- 1. Design tokens ---------- */
+:root {
+  --bg: #f1f3f7;
+  --surface: #ffffff;
+  --surface-2: #f7f8fb;
+  --ink: #16191f;
+  --ink-soft: #4b5363;
+  --ink-faint: #7c8698;
+  --line: #e2e6ee;
+  --accent: #2563eb;
+  --accent-soft: #eaf0ff;
+  --accent-ink: #ffffff;          /* text on top of --accent */
+  --danger: #c2382f;
+  --danger-line: #f0c9c6;         /* danger hover border */
+  --danger-soft: #fdf3f2;         /* danger hover background */
+  --placeholder: #a7b0c0;
+  --topbar-bg: rgba(255, 255, 255, .92);
+  --ok: #34a853;                  /* autosave dot */
+  --warn: #f0a500;                /* autosave dot while saving */
+  --radius: 10px;
+  --radius-sm: 7px;
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, .06);
+  --shadow-md: 0 6px 18px rgba(16, 24, 40, .10);
+  --shadow-paper: 0 2px 6px rgba(16, 24, 40, .10), 0 18px 40px rgba(16, 24, 40, .12);
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* ---------- 1b. Dark theme ----------------------------------------------
+   Everything here restyles the *application chrome* only. The resume paper
+   (.resume) is deliberately excluded: it represents a printed A4 sheet, so it
+   stays white with dark ink in both themes. If it inverted, the dark-mode
+   preview would stop matching the PDF the user actually exports.
+
+   The paper's accent colour is also protected: .resume re-declares --accent
+   from --resume-accent (see §6), so switching the UI theme never changes the
+   colour of the resume itself.
+   ------------------------------------------------------------------------ */
+:root[data-theme="dark"] {
+  --bg: #0f131a;
+  --surface: #171c25;
+  --surface-2: #1f2531;
+  --ink: #e8ebf2;
+  --ink-soft: #aab3c2;
+  --ink-faint: #7c8698;
+  --line: #2b3341;
+  --accent-soft: #1c2f52;
+  --accent-ink: #ffffff;
+  --danger: #ff6b61;
+  --danger-line: #5a2b28;
+  --danger-soft: #2a1a19;
+  --placeholder: #5c6577;
+  --topbar-bg: rgba(23, 28, 37, .92);
+  --ok: #3ddc84;
+  --warn: #ffc043;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .5);
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, .55);
+  --shadow-paper: 0 2px 6px rgba(0, 0, 0, .5), 0 18px 40px rgba(0, 0, 0, .6);
+}
+
+/* ---------- 2. Base / reset ---------- */
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html,
+body { height: 100%; }
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, p, ul, ol { margin: 0; }
+
+button,
+input,
+select,
+textarea { font: inherit; color: inherit; }
+
+kbd {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+/* ---------- 3. Top bar ---------- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 20px;
+  background: var(--topbar-bg);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 650;
+  letter-spacing: -.01em;
+}
+
+.brand-logo {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.topbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.field-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.field-inline select,
+.field-inline input[type="color"] {
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.field-inline input[type="color"] {
+  width: 38px;
+  padding: 2px;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background .15s, border-color .15s, transform .06s, box-shadow .15s;
+}
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.btn.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: var(--shadow-sm);
+}
+.btn.primary:hover { filter: brightness(.94); }
+
+.btn.ghost {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink-soft);
+}
+.btn.ghost:hover { background: var(--surface-2); color: var(--ink); }
+
+.btn.small { height: 30px; padding: 0 10px; font-size: 12.5px; }
+
+.btn.add {
+  width: 100%;
+  margin-top: 2px;
+  border: 1px dashed var(--line);
+  background: transparent;
+  color: var(--ink-soft);
+  font-weight: 550;
+}
+.btn.add:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.btn.icon {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-faint);
+  font-size: 15px;
+  line-height: 1;
+  border-radius: 6px;
+}
+.btn.icon:hover { color: var(--danger); border-color: var(--danger-line); background: var(--danger-soft); }
+
+/* Theme toggle */
+.theme-toggle {
+  gap: 5px;
+  min-width: 82px;
+}
+
+.theme-icon {
+  font-size: 13px;
+  line-height: 1;
+}
+
+/* In dark mode the button offers the way back to light, so it shows the sun.
+   app.js swaps the glyph and label text; this keeps the emoji from inheriting
+   any odd line-height from the button. */
+:root[data-theme="dark"] .theme-toggle .theme-icon { filter: none; }
+
+/* Smooth the change without animating the initial paint (no transition on the
+   very first frame, which would flash). */
+body,
+.card,
+.btn,
+.field input,
+.field textarea,
+.field select,
+.repeat-item,
+.topbar {
+  transition: background-color .18s ease, color .18s ease, border-color .18s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body, .card, .btn, .field input, .field textarea, .field select, .repeat-item, .topbar {
+    transition: none;
+  }
+}
+
+/* ---------- 4. Layout ---------- */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(360px, 470px) 1fr;
+  gap: 20px;
+  align-items: start;
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.form-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.autosave-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-left: 2px;
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+
+.autosave-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+  transition: background .2s;
+}
+.autosave-dot.saving { background: var(--warn); }
+
+/* ---------- 5. Form panel ---------- */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.card-head::-webkit-details-marker { display: none; }
+
+.card-head h2 {
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -.01em;
+}
+
+.card-head::after {
+  content: "▾";
+  order: 3;
+  color: var(--ink-faint);
+  font-size: 11px;
+  transition: transform .18s;
+}
+details:not([open]) > .card-head::after { transform: rotate(-90deg); }
+
+.card-hint {
+  flex: 1;
+  font-size: 11.5px;
+  color: var(--ink-faint);
+  text-align: right;
+}
+
+.card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 16px 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.grid-2 .span-2 { grid-column: 1 / -1; }
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.field > span {
+  font-size: 11.5px;
+  font-weight: 550;
+  color: var(--ink-soft);
+  letter-spacing: .01em;
+}
+
+.field input,
+.field textarea,
+.field select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 13.5px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.field textarea { resize: vertical; min-height: 68px; line-height: 1.5; }
+
+.field input::placeholder,
+.field textarea::placeholder { color: var(--placeholder); }
+
+.field input:focus,
+.field textarea:focus,
+.field select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.counter {
+  font-size: 11px;
+  color: var(--ink-faint);
+  text-align: right;
+}
+
+/* Repeatable items (experience / education / etc.) */
+.repeat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.repeat-item {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.repeat-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.repeat-item-title {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+
+.repeat-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.repeat-row.three { grid-template-columns: 1fr 1fr 0.7fr; }
+
+.empty-note {
+  padding: 14px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--ink-faint);
+  font-size: 12.5px;
+  text-align: center;
+  background: var(--surface-2);
+}
+
+.data-row {
+  display: flex;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.tip {
+  padding: 0 2px 8px;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--ink-faint);
+}
+
+/* ---------- 6. Live preview paper ---------- */
+.preview-panel {
+  position: sticky;
+  top: 76px;
+  min-width: 0;
+}
+
+.preview-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px 8px;
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+.preview-toolbar > span:first-child { font-weight: 600; color: var(--ink-soft); }
+.preview-note { font-size: 11px; }
+
+.paper-wrap {
+  overflow: auto;
+  padding: 4px 4px 24px;
+}
+
+/* A4 at 96dpi = 794 x 1123 px */
+.resume {
+  /* The paper's accent is its OWN variable (set inline by app.js). It must not
+     inherit the UI --accent, or a dark-theme accent would leak into the PDF.
+     The literal #2563eb is only a fallback when no value has been set yet. */
+  --accent: var(--resume-accent, #2563eb);
+  width: 794px;
+  min-height: 1123px;
+  margin: 0 auto;
+  padding: 54px 58px;
+  background: #fff;
+  color: #1b1f26;
+  color-scheme: light;
+  font-size: 13.5px;
+  line-height: 1.55;
+  box-shadow: var(--shadow-paper);
+  transform-origin: top center;
+}
+
+/* Shared resume pieces */
+.resume a { color: inherit; text-decoration: none; }
+
+.res-header { margin-bottom: 18px; }
+
+.res-name {
+  font-size: 30px;
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -.02em;
+}
+
+.res-role {
+  margin-top: 4px;
+  font-size: 14.5px;
+  font-weight: 550;
+  color: var(--accent);
+}
+
+.res-contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 9px;
+  font-size: 12px;
+  color: #4b5363;
+}
+.res-contact span { position: relative; }
+
+.res-section { margin-top: 18px; }
+
+.res-section-title {
+  margin-bottom: 8px;
+  padding-bottom: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: #1b1f26;
+  border-bottom: 1px solid #d8dee9;
+}
+
+.res-item { margin-bottom: 12px; }
+.res-item:last-child { margin-bottom: 0; }
+
+.res-item-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.res-item-title {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.res-item-sub {
+  font-size: 12.5px;
+  color: #4b5363;
+}
+
+.res-item-meta {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  color: #6b7484;
+  white-space: nowrap;
+}
+
+.res-bullets {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  font-size: 12.8px;
+  color: #2b303a;
+}
+.res-bullets li { margin-bottom: 3px; }
+.res-bullets li:last-child { margin-bottom: 0; }
+
+.res-para {
+  margin-top: 5px;
+  font-size: 12.8px;
+  color: #2b303a;
+}
+
+.res-skills { display: flex; flex-direction: column; gap: 4px; }
+.res-skill-row { font-size: 12.8px; }
+.res-skill-row b { font-weight: 650; }
+
+/* ---------- 7. Templates ---------- */
+
+/* Classic — centred header, serif, single column */
+.resume.template-classic {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 13.5px;
+}
+.template-classic .res-header { text-align: center; }
+.template-classic .res-name {
+  font-size: 27px;
+  letter-spacing: .01em;
+  text-transform: uppercase;
+}
+.template-classic .res-role {
+  color: #444a56;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: .04em;
+}
+.template-classic .res-contact { justify-content: center; }
+.template-classic .res-section-title {
+  text-align: center;
+  letter-spacing: .16em;
+  color: #2b303a;
+  border-bottom: 1px solid #c9cfda;
+}
+.template-classic .res-item-head { display: block; }
+.template-classic .res-item-meta { margin-top: 1px; }
+
+/* Modern — accent bar header, sans, two-column skills */
+.resume.template-modern .res-header {
+  padding-bottom: 14px;
+  border-bottom: 3px solid var(--accent);
+}
+.template-modern .res-name { font-size: 31px; }
+.template-modern .res-section-title {
+  color: var(--accent);
+  border-bottom: 1px solid #e3e8f1;
+}
+.template-modern .res-skills {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 22px;
+}
+.template-modern .res-skill-row {
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.template-modern .res-skill-row b {
+  display: block;
+  color: var(--accent);
+  font-size: 11.5px;
+  letter-spacing: .02em;
+}
+
+/* Compact — tight spacing, packed for 1 page */
+.resume.template-compact {
+  padding: 42px 46px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.template-compact .res-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #cfd6e2;
+}
+.template-compact .res-name { font-size: 23px; }
+.template-compact .res-role { margin: 0; font-size: 12.5px; }
+.template-compact .res-contact {
+  margin-top: 6px;
+  font-size: 11.5px;
+  gap: 3px 12px;
+}
+.template-compact .res-section { margin-top: 12px; }
+.template-compact .res-section-title {
+  margin-bottom: 6px;
+  font-size: 10.5px;
+  color: var(--accent);
+  border-bottom: none;
+}
+.template-compact .res-item { margin-bottom: 8px; }
+.template-compact .res-bullets,
+.template-compact .res-para { font-size: 12px; }
+.template-compact .res-bullets { margin-top: 3px; }
+
+/* ---------- 8. Empty states ---------- */
+.res-placeholder {
+  display: grid;
+  place-items: center;
+  min-height: 300px;
+  color: #aab3c2;
+  font-size: 13px;
+  text-align: center;
+  font-family: var(--font);
+}
+
+/* ---------- 9. Responsive ---------- */
+@media (max-width: 1180px) {
+  .layout { grid-template-columns: minmax(320px, 420px) 1fr; }
+  .resume { transform: none; zoom: 0.82; }
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: 1fr;
+    padding: 14px;
+  }
+  .preview-panel {
+    position: static;
+    order: -1;
+  }
+  .paper-wrap { padding-bottom: 16px; }
+  .resume {
+    transform: none;
+    zoom: 0.72;
+    margin: 0 auto;
+  }
+  .preview-note { display: none; }
+}
+
+@media (max-width: 560px) {
+  .topbar { padding: 10px 14px; }
+  .topbar-actions { width: 100%; }
+  .btn.primary { flex: 1; }
+  .theme-toggle { min-width: 0; }
+  .grid-2,
+  .repeat-row,
+  .repeat-row.three { grid-template-columns: 1fr; }
+  .resume { zoom: 0.46; }
+}
+
+/* ---------- 10. Print (A4 PDF output) ---------- */
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+
+  html,
+  body {
+    background: #fff;
+    height: auto;
+  }
+
+  /* Belt and braces: even if the user prints from dark mode, the sheet that
+     comes out of the printer is the plain white A4 resume. The UI is hidden
+     anyway, but the body background would otherwise tint the page edges in
+     some browsers. */
+  :root,
+  :root[data-theme="dark"] {
+    --bg: #ffffff;
+  }
+
+  body { background: #fff !important; color: #000; }
+  .resume { background: #fff !important; color: #1b1f26 !important; }
+
+  .topbar,
+  .form-panel,
+  .preview-toolbar,
+  .autosave-row,
+  .theme-toggle { display: none !important; }
+
+  .layout {
+    display: block;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .preview-panel {
+    position: static;
+    top: auto;
+  }
+
+  .paper-wrap { overflow: visible; padding: 0; }
+
+  .resume {
+    width: auto;
+    min-height: 0;
+    margin: 0;
+    /* Trimmed from 15/16mm so a typical two-role resume fits one page. */
+    padding: 12mm 14mm;
+    box-shadow: none;
+    transform: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .res-section,
+  .res-item { break-inside: avoid; page-break-inside: avoid; }
+
+  /* Slightly tighten rhythm on paper; the screen preview keeps more air. */
+  .res-header { margin-bottom: 14px; }
+  .res-section { margin-top: 14px; }
+  .res-item { margin-bottom: 10px; }
+  .res-bullets li { margin-bottom: 2px; }
+
+  .res-section-title { break-after: avoid; page-break-after: avoid; }
+}

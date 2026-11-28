@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resume Builder</title>
+
+  <!-- Apply the saved theme before the stylesheet paints, so a dark-mode user
+       never sees a white flash. Kept inline on purpose: an external script
+       would load too late to prevent it. -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('resume-builder:theme');
+        var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.setAttribute('data-theme', saved || (prefersDark ? 'dark' : 'light'));
+      } catch (err) {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
+
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <!-- ================= TOP BAR ================= -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-logo">R</span>
+      <span class="brand-text">Resume Builder</span>
+    </div>
+
+    <div class="topbar-actions">
+      <label class="field-inline">
+        <span>Template</span>
+        <select id="template-select">
+          <option value="classic">Classic</option>
+          <option value="modern">Modern</option>
+          <option value="compact">Compact</option>
+        </select>
+      </label>
+
+      <label class="field-inline">
+        <span>Accent</span>
+        <input type="color" id="accent-input" value="#2563eb" />
+      </label>
+
+      <button type="button" class="btn ghost" id="btn-sample">Load sample</button>
+      <button type="button" class="btn ghost" id="btn-reset">Reset</button>
+      <button type="button" class="btn primary" id="btn-print">Download PDF</button>
+
+      <!-- Dark mode switch. Mirrored to <html data-theme> by js/app.js. -->
+      <button type="button" class="btn ghost theme-toggle" id="theme-toggle"
+              aria-pressed="false" title="Switch to dark theme">
+        <span class="theme-icon" aria-hidden="true">🌙</span>
+        <span class="theme-label">Dark</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ================= MAIN LAYOUT ================= -->
+  <main class="layout">
+
+    <!-- ---------- LEFT: FORM ---------- -->
+    <section class="form-panel" aria-label="Resume details form">
+
+      <div class="autosave-row">
+        <span class="autosave-dot" id="save-dot"></span>
+        <span id="save-status">Saved</span>
+      </div>
+
+      <!-- Personal details -->
+      <details class="card" open>
+        <summary class="card-head">
+          <h2>Personal details</h2>
+          <span class="card-hint">Name, role, contact</span>
+        </summary>
+
+        <div class="card-body grid-2">
+          <label class="field">
+            <span>Full name</span>
+            <input type="text" data-path="personal.fullName" placeholder="Sagar Chandpa" />
+          </label>
+
+          <label class="field">
+            <span>Job title</span>
+            <input type="text" data-path="personal.jobTitle" placeholder="Frontend Developer" />
+          </label>
+
+          <label class="field">
+            <span>Email</span>
+            <input type="email" data-path="personal.email" placeholder="sagar@example.com" />
+          </label>
+
+          <label class="field">
+            <span>Phone</span>
+            <input type="tel" data-path="personal.phone" placeholder="+91 98765 43210" />
+          </label>
+
+          <label class="field">
+            <span>Location</span>
+            <input type="text" data-path="personal.location" placeholder="Bhavnagar, Gujarat" />
+          </label>
+
+          <label class="field">
+            <span>Website / Portfolio</span>
+            <input type="text" data-path="personal.website" placeholder="yourportfolio.dev" />
+          </label>
+
+          <label class="field span-2">
+            <span>LinkedIn / GitHub</span>
+            <input type="text" data-path="personal.links" placeholder="linkedin.com/in/sagarchandpa, github.com/sagarchandpa" />
+          </label>
+        </div>
+      </details>
+
+      <!-- Summary -->
+      <details class="card" open>
+        <summary class="card-head">
+          <h2>Professional summary</h2>
+          <span class="card-hint">2–3 lines</span>
+        </summary>
+        <div class="card-body">
+          <label class="field">
+            <span>Summary</span>
+            <textarea data-path="summary" rows="4"
+              placeholder="Frontend developer with 2 years of experience building responsive web apps in HTML, CSS and JavaScript..."></textarea>
+            <small class="counter" data-counter-for="summary">0 / 400 characters</small>
+          </label>
+        </div>
+      </details>
+
+      <!-- Experience -->
+      <details class="card" open>
+        <summary class="card-head">
+          <h2>Work experience</h2>
+          <span class="card-hint">Most recent first</span>
+        </summary>
+        <div class="card-body">
+          <div id="experience-list" class="repeat-list"></div>
+          <button type="button" class="btn add" data-add="experience">+ Add experience</button>
+        </div>
+      </details>
+
+      <!-- Education -->
+      <details class="card" open>
+        <summary class="card-head">
+          <h2>Education</h2>
+          <span class="card-hint">Degrees &amp; courses</span>
+        </summary>
+        <div class="card-body">
+          <div id="education-list" class="repeat-list"></div>
+          <button type="button" class="btn add" data-add="education">+ Add education</button>
+        </div>
+      </details>
+
+      <!-- Skills -->
+      <details class="card" open>
+        <summary class="card-head">
+          <h2>Skills</h2>
+          <span class="card-hint">Group by category</span>
+        </summary>
+        <div class="card-body">
+          <div id="skills-list" class="repeat-list"></div>
+          <button type="button" class="btn add" data-add="skills">+ Add skill group</button>
+        </div>
+      </details>
+
+      <!-- Projects -->
+      <details class="card">
+        <summary class="card-head">
+          <h2>Projects</h2>
+          <span class="card-hint">Optional</span>
+        </summary>
+        <div class="card-body">
+          <div id="projects-list" class="repeat-list"></div>
+          <button type="button" class="btn add" data-add="projects">+ Add project</button>
+        </div>
+      </details>
+
+      <div class="data-row">
+        <button type="button" class="btn ghost small" id="btn-export">Export JSON</button>
+        <button type="button" class="btn ghost small" id="btn-import">Import JSON</button>
+        <input type="file" id="import-file" accept="application/json,.json" hidden />
+      </div>
+
+      <p class="tip">
+        Tip: your work is saved in this browser automatically. Press
+        <kbd>Ctrl</kbd> + <kbd>P</kbd> any time to print or save as PDF.
+      </p>
+    </section>
+
+    <!-- ---------- RIGHT: LIVE PREVIEW ---------- -->
+    <section class="preview-panel" aria-label="Resume preview">
+      <div class="preview-toolbar">
+        <span>A4 preview</span>
+        <span class="preview-note">Print settings: A4 · Margins “None” · Background graphics ON</span>
+      </div>
+
+      <div class="paper-wrap">
+        <article id="resume" class="resume template-classic"><!-- rendered by js/app.js --></article>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="js/sample-data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,21 +1,28 @@
 # Update changelog
 
-Archive: `resume-builder-agent-update-20261129-133153.zip`  
-Baseline: `resume-builder-agent-update-20261129-054834.zip`  
-Generated: 2026-11-29 13:31:53
+Archive: `resume-builder-agent-update-20261129-140358.zip`  
+Baseline: `.baseline-v16.zip`  
+Generated: 2026-11-29 14:03:58
 
-**0 added · 4 modified · 0 removed · 31 files in archive**
+**5 added · 7 modified · 0 removed · 36 files in archive**
 
-## Added (0)
+## Added (5)
 
-_None._
+- `docs/header-before-after.png`
+- `docs/header-dark.png`
+- `docs/header-light.png`
+- `docs/header-mobile-dark.png`
+- `docs/header-mobile-light.png`
 
-## Modified (4)
+## Modified (7)
 
 - `CHANGELOG.md`
-- `PACKAGING.md`
 - `README.md`
+- `css/style.css`
+- `docs/screenshot-dark.png`
+- `docs/screenshot.png`
 - `downloads.html`
+- `index.html`
 
 ## Removed (0)
 
@@ -27,8 +34,8 @@ _None._
 
 - Root directory: `resume-builder/` (exactly one)
 - Entry paths use forward slashes, project-relative
-- Files packaged: 31 (+ this changelog)
-- Uncompressed size: 1956.4 KiB
+- Files packaged: 36 (+ this changelog)
+- Uncompressed size: 2049.4 KiB
 - `dist/` is **not** included: it is generated output and is git-ignored. Rebuild locally with `node tools/build-preview.js`.
 - Every path skipped by `.gitignore` is skipped here too (see PERMITTED_FILES in tools/package-project.py)
 - Git metadata included: none
@@ -39,4 +46,5 @@ _None._
 | --- | --- |
 | `dist/` | built-in: generated/VCS/deps |
 | `downloads/` | built-in: generated/VCS/deps |
+| `tools/__pycache__/` | built-in: generated/VCS/deps |
 

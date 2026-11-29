@@ -200,6 +200,29 @@ entries.
 
 ---
 
+## 4c. The internal commit plan is not part of the package
+
+`tools/commit-plan.py` writes a planning document to the **download folder**,
+outside the project tree:
+
+```
+downloads/resume-builder-commit-plan-YYYYMMDD-HHmmss.md
+```
+
+It is a separate download and is deliberately excluded from every archive:
+
+| Guarantee | How it is enforced |
+| --- | --- |
+| Never inside the project directory | Written to `downloads/`, which is in `EXCLUDED_DIRS` |
+| Never inside the Full Project ZIP | `downloads/` is pruned from the walk; verified by entry scan for `commit-plan.*\.md` |
+| Never staged or committed | `resume-builder-commit-plan-*.md` is listed in `.gitignore` (unanchored, so it matches at any depth) |
+
+`tools/commit-plan.py` itself **is** packaged — it is source. Only its output is
+withheld. The commit plan never runs `git add`, `git commit` or `git push`; it
+only writes a Markdown file.
+
+---
+
 ## 5. UPDATE-CHANGELOG.md
 
 Generated inside the archive root on every build. Two files are never reported
@@ -299,5 +322,6 @@ Caveats:
 - `downloads.html` is updated in place to point at the newest archive. It is a
   no-op if the `data-full-zip` marker is missing, so packaging can never break
   the page.
-- `dist/resume-builder.html` is packaged as a committed artifact. It is only as
-  fresh as the last `node tools/build-preview.js` run.
+- `dist/` is **not** packaged (v1.4 onward). It is generated output and is
+  git-ignored, so the archive ships `tools/build-preview.js` instead and expects
+  the distribution to be regenerated locally.

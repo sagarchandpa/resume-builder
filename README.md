@@ -1,51 +1,115 @@
 # Resume Builder
 
 A resume builder that runs entirely in the browser. You fill in a form on the
-left, and a print-ready A4 resume updates live on the right. No backend, no
-build step, no dependencies — plain **HTML, CSS and JavaScript**.
+left and a print-ready A4 resume updates live on the right. No backend, no build
+step, no runtime dependencies — plain **HTML, CSS and vanilla JavaScript**.
 
 ![Resume Builder — form and live preview](docs/screenshot.png)
 
-Dark mode with the night paper (auto-selected on a dark system):
+Dark mode with the night paper (selected automatically on a dark system):
 
 ![Dark mode with the night paper](docs/screenshot-paper-night.png)
 
-The paper control — glare reduction that never reaches the exported PDF:
-
-| White (export) | Warm | Sepia | Night |
-| --- | --- | --- | --- |
-| ![White](docs/paper-white.png) | ![Warm](docs/paper-warm.png) | ![Sepia](docs/paper-sepia.png) | ![Night](docs/paper-night.png) |
-
-| Modern | Classic | Compact |
-| --- | --- | --- |
-| ![Modern](docs/preview-modern.png) | ![Classic](docs/preview-classic.png) | ![Compact](docs/preview-compact.png) |
+---
 
 ## Features
 
-- **Live preview** — every keystroke re-renders the A4 page instantly.
-- **Three templates** — Classic (serif, centred), Modern (accent bar, two-column
-  skills), Compact (tight, packed for a single page). Switch any time.
-- **Accent colour** — one colour picker drives the template highlight colour.
+### Existing functionality
+
+- **Live resume preview** — every keystroke re-renders the A4 sheet instantly.
+  There is no "generate" step.
+- **Three templates** — **Modern** (accent bar, two-column skills), **Classic**
+  (centred serif header) and **Compact** (tightly spaced, built to fit one
+  page). Switchable at any time without losing content.
+- **Custom accent colours** — a colour picker drives the template's highlight
+  colour. The choice is stored with the resume, not with the interface theme.
 - **Repeatable sections** — add or remove any number of work experience,
-  education, skill groups and projects.
-- **Dark mode** — a top-bar switch with a full dark palette, remembered across
-  visits and following your OS preference until you choose. `Ctrl/Cmd + Shift + D`
-  toggles it. See [`DARK-MODE.md`](DARK-MODE.md).
-- **Paper views** — a pure-white A4 sheet is the brightest thing on a backlit
-  screen and causes glare. Four sheet presentations fix that: **White** (what
-  prints), **Warm** (faint ivory, luminance 1.00 → 0.92), **Sepia**, and
-  **Night** (dark page, auto-selected for dark-mode users). All four are
-  **preview only** — export is always true white, verified pixel-identical.
-  See [`PAPER-VIEWS.md`](PAPER-VIEWS.md).
-- **Auto-save** — everything is stored in `localStorage`; closing the tab
-  loses nothing. `Ctrl/Cmd + S` forces a save.
-- **Export PDF** — `Download PDF` (or `Ctrl/Cmd + P`) opens the browser print
-  dialog. The print stylesheet strips the whole UI, restores true-white paper
-  regardless of the active paper view, and outputs a clean A4 page.
-- **JSON backup** — export your resume to a `.json` file and import it back
-  later, or move it between browsers.
-- **Safe rendering** — all user text is escaped before it reaches the DOM, so a
-  stray `<` in a job title cannot break the layout.
+  education, skill groups and projects. Each entry can be deleted individually.
+- **Dark mode** — a top-bar switch with a full dark palette. Follows the OS
+  preference until you choose explicitly, then remembers your choice.
+  `Ctrl/Cmd + Shift + D` toggles it. See [`DARK-MODE.md`](DARK-MODE.md).
+- **Auto-save using `localStorage`** — the resume is written to the browser
+  after a short debounce, so closing the tab or refreshing loses nothing.
+  `Ctrl/Cmd + S` forces an immediate save.
+- **PDF export using browser printing** — `Download PDF` (or `Ctrl/Cmd + P`)
+  opens the print dialog against a dedicated print stylesheet that hides the
+  entire interface and outputs a clean A4 page.
+- **JSON import / export** — the resume can be written to a `.json` file and
+  read back later, which also moves a resume between browsers or machines.
+- **Safe user-content rendering** — every value is HTML-escaped before it
+  reaches the DOM, so a stray `<` in a job title cannot break the layout or
+  inject markup. Imported JSON is additionally normalised, so unexpected keys
+  cannot reach the renderer.
+
+### Paper views
+
+A pure-white A4 sheet is the brightest object on a backlit screen, and at full
+size it causes glare during long editing sessions. The **Paper** control in the
+preview toolbar offers four presentations of the same sheet:
+
+| View | Sheet | Purpose |
+| --- | --- | --- |
+| **White** | `#ffffff` | True white — identical to what is printed and exported. |
+| **Warm** | `#f8f5ef` | Faint ivory. The main glare fix: removes the sting of pure white without the page reading as tinted. |
+| **Sepia** | `#f2e8d5` | Low-glare reading mode for dim rooms or night editing. |
+| **Night** | `#161a21` | Dark page for dark-mode users. Selected automatically on a dark system when no preference has been saved. |
+
+How the views behave:
+
+- **Switchable while editing.** The view can be changed at any point — before
+  filling the form, halfway through, or at the end. It only recolours the sheet;
+  the layout, template and content never change.
+- **The selected view persists across browser sessions.** It is stored under its
+  own `localStorage` key (`resume-builder:paper-view`), separately from the
+  resume data.
+- **Independent of the application's light/dark interface theme.** The paper view
+  and the UI theme are two different settings. Any paper view can be used with
+  either interface theme: a dark UI with a white sheet, or a light UI with a
+  sepia sheet.
+- **Preview appearance does not change the actual exported PDF.** The print
+  stylesheet resets the paper palette to true white and re-applies the user's
+  exact accent colour.
+- **Printed and exported resumes remain white**, regardless of the view on
+  screen. The control is labelled "Preview only — export stays white" so this is
+  visible at the moment of use.
+- **Night view has separate accent-colour handling.** An accent chosen to sit on
+  white (for example `#2563eb`) is only about 2:1 against a dark page, so the
+  night view mixes it toward white for legibility. That adjustment is
+  preview-only; the export always uses the accent exactly as chosen.
+
+Technical details, the token structure, the export-reset mechanism and how to add
+a fifth view are in [`PAPER-VIEWS.md`](PAPER-VIEWS.md).
+
+### Project packaging
+
+- **[`downloads.html`](downloads.html)** — a download page listing the Full
+  Project ZIP, the changed-files archive and the single-file build. It is
+  regenerated in place by the packager so its Full Project link always points at
+  the newest archive.
+- **[`tools/package-project.py`](tools/package-project.py)** — the packaging
+  utility. Standard library only, so it runs anywhere Python 3.9+ exists.
+- **[`PACKAGING.md`](PACKAGING.md)** — the packaging contract, exclusion rules,
+  verification results and PowerShell importer notes.
+- **Full-project ZIP download** — one archive containing the complete project.
+- **Required ZIP naming convention** —
+  `resume-builder-agent-update-YYYYMMDD-HHmmss.zip`. A single `resume-builder/`
+  root directory, project-relative paths with forward slashes, and a generated
+  `UPDATE-CHANGELOG.md` inside the archive listing added, modified and removed
+  files.
+- **Archive exclusions** — `.git/`, environment secrets (`.env` and key files),
+  `node_modules/`, generated output (`dist/`), temporary files, logs, backups,
+  OS noise (`.DS_Store`, `Thumbs.db`) and previously generated ZIP archives.
+  Anything matched by the project's `.gitignore` is excluded as well, unless
+  explicitly permitted.
+
+`dist/` is deliberately **not** shipped, because it is generated. Rebuild it
+after unpacking:
+
+```bash
+node tools/build-preview.js      # → dist/resume-builder.html
+```
+
+---
 
 ## Getting started
 
@@ -54,8 +118,8 @@ No installation is needed.
 1. Download or clone the folder.
 2. Open `index.html` in a browser.
 
-Recommended — serve it on a local URL (needed if you add `fetch` or ES modules,
-and it matches how a deployed site behaves):
+Recommended — serve it on a local URL (needed if you later add `fetch` or ES
+modules, and it matches how a deployed site behaves):
 
 ```bash
 python3 tools/serve.py          # http://localhost:8000
@@ -75,30 +139,42 @@ correct `Content-Type` headers for `.js`, `.css` and `.json`.
 > In VS Code you can also use the **Live Server** extension: right-click
 > `index.html` → *Open with Live Server*.
 
+---
+
 ## Project structure
 
 ```
 resume-builder/
-├── index.html              markup: top bar, form panel, preview panel
+├── index.html                  markup: top bar, form panel, preview + paper controls
 ├── css/
-│   └── style.css           all styling, including the A4 print rules
+│   └── style.css               all styling: tokens, light + dark palettes,
+│                               paper palette + views, templates, print rules
 ├── js/
-│   ├── sample-data.js      sample resume object used by "Load sample"
-│   └── app.js              state, rendering, events, autosave
+│   ├── sample-data.js          sample resume object used by "Load sample"
+│   └── app.js                  state, rendering, events, autosave, theme, paper view
 ├── tools/
-│   ├── serve.py            dev server (no-cache, correct MIME types)
-│   ├── build-preview.js    bundles everything into one file (optional)
-│   └── package-project.py  builds the Full Project ZIP (see PACKAGING.md)
-├── dist/                   generated, git-ignored, NOT packaged
-│   └── resume-builder.html single-file build
-├── docs/                   screenshots used by these docs
-├── README.md
-├── DOCUMENTATION.md        data model, function reference, extension guide
-├── DARK-MODE.md            dark mode: how it works, line-by-line change map
-├── PAPER-VIEWS.md          paper glare control: views, export guarantee, tests
-├── PACKAGING.md            Full Project ZIP contract for the Windows importer
-└── PROJECT_REPORT.md       aims, design decisions, testing, conclusions
+│   ├── serve.py                dev server (no-cache, correct MIME types)
+│   ├── build-preview.js        bundles everything into one file (optional)
+│   ├── package-project.py      builds the Full Project ZIP (see PACKAGING.md)
+│   └── commit-plan.py          writes the internal commit plan to downloads/
+├── dist/                       generated, git-ignored, NOT packaged
+│   └── resume-builder.html     single-file build
+├── docs/                       14 screenshots used by these documents
+├── downloads/                  generated ZIPs + internal commit plans
+│                               (git-ignored, never packaged)
+├── downloads.html              download page for the packaged releases
+├── README.md                   this file
+├── CHANGELOG.md                release history and what to replace
+├── UPDATE-CHANGELOG.md         generated per ZIP: added / modified / removed
+├── DOCUMENTATION.md            data model, function reference, extension guide
+├── DARK-MODE.md                dark mode: how it works, change map
+├── PAPER-VIEWS.md              paper views: tokens, export guarantee, tests
+├── PACKAGING.md                Full Project ZIP contract
+├── PROJECT_REPORT.md           aims, design decisions, testing, conclusions
+└── .gitignore
 ```
+
+---
 
 ## Saving a PDF
 
@@ -114,47 +190,115 @@ The print stylesheet is already tuned; you only need the right settings once:
 | Headers and footers | **Off** |
 
 If your resume spills onto a second page, switch to the **Compact** template or
-trim the number of highlight lines — each line should ideally be one line long
-on the page.
+trim the number of highlight lines — each line should ideally be one line long on
+the page.
+
+---
+
+## Current architecture
+
+The application **currently runs entirely in the browser**, using HTML, CSS and
+vanilla JavaScript:
+
+- **No backend and no server-side code.** `tools/serve.py` is only a static file
+  server for local development; the application does not make requests to it.
+- **No database.** There is no MySQL, SQLite or any other datastore. Resume data
+  lives in the browser's `localStorage` under `resume-builder:data:v1`, and the
+  JSON export is the only way to move it between browsers.
+- **No authentication, accounts or user sessions.** There are no users, no login
+  and no server-side identity of any kind.
+- **No ATS scoring or resume analysis.** Nothing scores, ranks or parses resumes.
+- **No build step.** `index.html` loads `css/style.css`, `js/sample-data.js` and
+  `js/app.js` directly. `tools/build-preview.js` is an optional convenience that
+  produces a single-file copy; the app does not depend on it.
+- **No third-party runtime dependencies.** The only external tooling is
+  development-time (Node for the optional bundler, Python for the dev server and
+  packager).
+
+JSON import/export is an **existing feature** of this browser-only build. Any
+database integration — persisting resumes server-side, accounts, sharing — is
+**planned separately and has not been implemented**. Nothing in this repository
+assumes a backend exists.
+
+---
+
+## Testing status
+
+Being explicit about what has and has not been checked:
+
+**Verified during development** (headless Chromium against the real files):
+
+- Live preview updates, adding and removing entries in every repeatable section.
+- All three templates render, and template switching preserves content.
+- Accent colour changes apply to the resume.
+- Auto-save persists across a page reload; reset and sample loading work.
+- Dark mode toggling, persistence, and OS-preference following.
+- Paper views switch correctly, persist across reload, and are independent of the
+  interface theme.
+- HTML escaping: markup typed into a field renders as literal text.
+- Print output: each template produces a single A4 page.
+- Packaging: archive structure, exclusions and naming convention (see
+  [`PACKAGING.md`](PACKAGING.md) §6).
+
+**Deferred / not performed:**
+
+- **JSON import/export acceptance testing has been deferred.** The feature is
+  implemented and wired up, but cycling exported files back through import has
+  not been acceptance-tested across browsers. Treat round-tripping as unverified
+  and keep a JSON export as a backup.
+- **Not all interactions with the paper-view functionality have been fully
+  validated.** The individual behaviours listed above were checked, but
+  combinations — for example changing the paper view with an imported resume
+  loaded, or rapid switching while typing — have not been systematically tested.
+- No cross-browser or cross-device acceptance pass has been run; testing used
+  headless Chromium only.
+- No accessibility audit (screen-reader or keyboard-only traversal) has been
+  completed.
+
+---
 
 ## Customising
 
-**Add a field to the form** — add `data-path="personal.github"` to an input,
-then use `state.personal.github` in `renderResume()`.
+**Add a field to the form** — add `data-path="personal.github"` to an input, then
+use `state.personal.github` in `renderResume()`.
 
 **Add a template** — duplicate a `.template-*` block in `style.css` under a new
 name, then add an `<option>` to `#template-select`.
 
-**Add a whole new section** (e.g. Certifications) — register it in the
-`SECTIONS` object in `app.js`, add a `renderX()` function, and call it from
-`renderResume()`. `DOCUMENTATION.md` walks through it.
+**Add a whole new section** (e.g. Certifications) — register it in the `SECTIONS`
+object in `app.js`, add a `renderX()` function, and call it from `renderResume()`.
+[`DOCUMENTATION.md`](DOCUMENTATION.md) walks through it.
 
-**Change the sample resume** — edit `js/sample-data.js`; it is plain data with
-no logic.
+**Change the sample resume** — edit `js/sample-data.js`; it is plain data with no
+logic.
 
 **Retune the dark theme** — every dark colour is in one block:
 `:root[data-theme="dark"]` in `css/style.css`. Nothing else needs touching.
 
 **Retune the paper or add a paper view** — the sheet's colours are the `--paper*`
-tokens on `.resume`; each view is a ~12-line override block. Register the new
-name in `PAPER_VIEWS`, add a button, and remember to add it to the print reset
-selector. Full steps in [`PAPER-VIEWS.md`](PAPER-VIEWS.md) §5.
+tokens on `.resume`; each view is a short override block. Register the new name
+in `PAPER_VIEWS`, add a button, and add it to the print reset selector. Full steps
+in [`PAPER-VIEWS.md`](PAPER-VIEWS.md) §5.
+
+---
 
 ## Browser support
 
-Anything current: Chrome, Edge, Firefox, Safari. Uses `details/summary`,
-CSS custom properties, `Blob`/`URL.createObjectURL` and `localStorage` — all
-widely supported. No polyfills required.
+Anything current: Chrome, Edge, Firefox, Safari. Uses `details/summary`, CSS
+custom properties, `color-mix()` (night view accent), `Blob` /
+`URL.createObjectURL` and `localStorage` — all widely supported. No polyfills
+required. Browsers older than 2023 may render the night view's accent at lower
+contrast, because `color-mix()` is used to lighten it.
+
+---
 
 ## Ideas for the next version
 
-- A third theme (pure-black OLED) — `DARK-MODE.md` §6 explains the steps.
+- A third interface theme (pure-black OLED) — [`DARK-MODE.md`](DARK-MODE.md) §6
+  explains the steps.
 - Drag-and-drop reordering of experience items.
 - A skills tag input instead of comma-separated text.
 - PDF export via a library (jsPDF / html2pdf) for exact page breaks.
-- Optional photo + two-column sidebar layout.
+- Optional photo and two-column sidebar layout.
 - Share-by-link using URL-encoded data (no server needed for small resumes).
-
-## License
-
-MIT — use it, change it, ship it.
+- Server-side storage and accounts — a separate project, not part of this build.

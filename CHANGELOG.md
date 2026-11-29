@@ -10,6 +10,26 @@
 
 ---
 
+## v1.5 — documentation and release-management pass
+
+**No application files changed.** Documentation, tooling and release artifacts.
+
+| File | Status | What changed |
+| --- | --- | --- |
+| `README.md` | changed | Project tree now lists `tools/commit-plan.py`; `downloads/` described as holding internal commit plans too |
+| `PACKAGING.md` | changed | New §4c documents why the commit plan is excluded from archives |
+| `tools/commit-plan.py` | added | Generates the internal commit plan into `downloads/` |
+| `.gitignore` | changed | Commit-plan pattern unanchored so it matches inside `downloads/` as well as the root |
+| `CHANGELOG.md` | changed | This section |
+
+Verified in this pass: README documents all ten required features, the paper-view
+behaviour set and the packaging pages; the MIT statement and License section are
+absent; no `LICENSE` file exists; all Markdown is UTF-8 without BOM. The commit
+plan is absent from the ZIP and from the project root, and is git-ignored at both
+the root and inside `downloads/`.
+
+---
+
 ## v1.4 — `dist/` excluded, `.gitignore` enforced
 
 **No application files changed.** Packaging and docs only.

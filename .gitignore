@@ -9,3 +9,6 @@ Thumbs.db
 
 # download artifacts
 /downloads/*.zip
+
+# internal commit plans — never committed (unanchored: matches at any depth)
+resume-builder-commit-plan-*.md

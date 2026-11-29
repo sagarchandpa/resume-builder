@@ -50,6 +50,7 @@ copy produced a 66,267-byte `dist/resume-builder.html` and needed nothing else.
 
 ```bash
 python3 tools/package-project.py
+python3 tools/package-project.py --plan /path/outside/project/plan.md
 ```
 
 Output:
@@ -213,7 +214,7 @@ It is generated separately from the project source and injected at build time:
 
 | Guarantee | How it is enforced |
 | --- | --- |
-| Never written to the project directory | `commit-plan.py` returns text; it has no write path. `.release-internal/` is in `EXCLUDED_DIRS`, so even a stray copy could not be collected. |
+| Never written to the project directory | The plan is read from outside the project and held in memory. `.release-internal/` is in `EXCLUDED_DIRS`, so even a stray copy could not be collected. |
 | Exactly one plan per archive | One injected entry per build; `verify()` asserts the expected set matches exactly. |
 | Not an ordinary project file | Written with `zipfile.writestr()` from memory, not `zf.write()` from disk. |
 | Not a separate download | The packager no longer emits a `.md` beside the ZIP. |
@@ -226,8 +227,9 @@ The plan's Git commands are written for **Windows PowerShell 5.1**: separate
 copyable blocks, no backtick continuation (PowerShell escapes backticks) and no
 `&&` (unsupported in 5.1). The commit is a single line.
 
-`tools/commit-plan.py` itself **is** packaged — it is source. Only its output is
-reserved. The script never runs `git add`, `git commit` or `git push`.
+**No plan generator is published.** `tools/package-project.py` takes the plan as
+an input file (`--plan`), so the public repository carries no commit-plan script.
+The plan is a temporary release artifact produced outside the project source.
 
 ---
 

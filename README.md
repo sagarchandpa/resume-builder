@@ -109,10 +109,12 @@ a fifth view are in [`PAPER-VIEWS.md`](PAPER-VIEWS.md).
   root directory, project-relative paths with forward slashes, and a generated
   `UPDATE-CHANGELOG.md` inside the archive listing added, modified and removed
   files.
-- **Archive-only internal plan** — each archive also carries a generated
+- **Archive-only internal plan** — a release archive may carry a generated
   `resume-builder/.release-internal/commit-plan-YYYYMMDD-HHmmss.md`. That
-  directory exists only inside the ZIP; it is never created in the project and
-  is not offered as a separate download.
+  directory exists only inside the ZIP; it is never created in the project and is
+  not offered as a separate download. The plan is prepared outside the project
+  and passed to the packager with `--plan`, so no plan generator is published
+  here.
 - **Archive exclusions** — `.git/`, environment secrets (`.env` and key files),
   `node_modules/`, generated output (`dist/`), temporary files, logs, backups,
   OS noise (`.DS_Store`, `Thumbs.db`) and previously generated ZIP archives.
@@ -172,8 +174,7 @@ resume-builder/
 ├── tools/
 │   ├── serve.py                dev server (no-cache, correct MIME types)
 │   ├── build-preview.js        bundles everything into one file (optional)
-│   ├── package-project.py      builds the Full Project ZIP (see PACKAGING.md)
-│   └── commit-plan.py          writes the internal commit plan to downloads/
+│   └── package-project.py      builds the Full Project ZIP (see PACKAGING.md)
 ├── dist/                       generated, git-ignored, NOT packaged
 │   └── resume-builder.html     single-file build
 ├── docs/                       19 screenshots used by these documents

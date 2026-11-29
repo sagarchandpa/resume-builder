@@ -14,6 +14,12 @@ Contract
   * Also     : anything the project's .gitignore ignores, unless the path is
                listed in PERMITTED_FILES
   * Adds     : resume-builder/UPDATE-CHANGELOG.md (added / modified / removed)
+  * Adds     : resume-builder/.release-internal/commit-plan-YYYYMMDD-HHmmss.md
+               (exactly one, injected into the archive only — never written to
+               the project directory and never offered as a separate download)
+  * Plan     : supplied externally via --plan <file.md>. This packager does not
+               generate, import or require any commit-plan generator; the public
+               repository carries no such script.
   * Never    : commits, pushes, or any Git metadata
 
 Usage
@@ -23,6 +29,10 @@ Usage
     python3 tools/package-project.py --previous X.zip  # explicit baseline
     python3 tools/package-project.py --no-previous     # skip the diff
     python3 tools/package-project.py --explain         # list every omission
+    python3 tools/package-project.py --plan plan.md    # inject an external plan
+
+If --plan is omitted, the archive is built without an internal plan and a
+warning is printed. Nothing is generated as a substitute.
 
 Only the standard library is used, so this runs anywhere Python 3.9+ exists —
 including inside the Windows environment that unpacks the result.
@@ -79,6 +89,12 @@ PERMITTED_FILES = [
 
 # Generated on every build, so it is never reported as changed.
 ALWAYS_REGENERATED = "UPDATE-CHANGELOG.md"
+
+# Reserved archive-only directory carrying the internal commit plan. It is in
+# EXCLUDED_DIRS, so it can never be collected from the working tree — the only
+# copy is the one injected into the ZIP at build time.
+RELEASE_INTERNAL = ".release-internal"
+PLAN_PREFIX = "commit-plan"      # injected as commit-plan-YYYYMMDD-HHmmss.md
 
 
 # ---------------------------------------------------------------------------
@@ -353,8 +369,29 @@ def build_changelog(current, baseline, baseline_name, archive_name: str,
     return "\n".join(lines) + "\n"
 
 
-def write_archive(files, archive_path: Path):
-    """Write the ZIP. Every entry sits under a single `resume-builder/` root."""
+def load_release_plan(plan_path) -> str:
+    """Read an externally prepared commit plan from disk.
+
+    The plan is produced outside this project (it is an internal release
+    artifact, not public source). This function only reads and validates it —
+    it never generates one, and the repository ships no generator.
+    """
+    path = Path(plan_path)
+    if not path.is_file():
+        sys.exit(f"error: --plan '{plan_path}' does not exist or is not a file.")
+    text = path.read_text(encoding="utf-8")
+    if not text.strip():
+        sys.exit(f"error: --plan '{plan_path}' is empty.")
+    return text
+
+
+def write_archive(files, archive_path: Path, extra_entries=None):
+    """Write the ZIP. Every entry sits under a single `resume-builder/` root.
+
+    `extra_entries` maps a project-relative POSIX path to in-memory bytes. They
+    are written like any other entry, so archive layout stays uniform, but they
+    never exist on disk.
+    """
     with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         for rel in files:
             abs_path = PROJECT / rel
@@ -363,8 +400,16 @@ def write_archive(files, archive_path: Path):
             arcname = "/".join([ROOT_NAME] + rel.split("/"))
             zf.write(abs_path, arcname=arcname)
 
+        for rel, payload in (extra_entries or {}).items():
+            arcname = "/".join([ROOT_NAME] + rel.split("/"))
+            info = zipfile.ZipInfo(arcname, date_time=datetime.now().timetuple()[:6])
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            zf.writestr(info, payload)
 
-def verify(archive_path: Path, expected_files, ignore: GitIgnore):
+
+def verify(archive_path: Path, expected_files, ignore: GitIgnore,
+           injected=None):
     """Post-build assertion of the contract. Returns a list of problems."""
     problems = []
 
@@ -407,15 +452,20 @@ def verify(archive_path: Path, expected_files, ignore: GitIgnore):
             rel = name[len(ROOT_NAME) + 1:]
             if rel == ALWAYS_REGENERATED:
                 continue
+            if rel in (injected or {}):
+                continue          # reserved archive-only entry, allowed by design
             if ignore.ignores(rel) and not is_permitted(rel):
                 rule = ignore.rule_for(rel)
                 problems.append(
                     f"git-ignored path packaged: {rel} "
                     f"(rule: {rule['source'] if rule else '?'})")
 
-        # Completeness: every collected file is present, plus the changelog.
+        # Completeness: every collected file is present, plus the changelog and
+        # the injected internal entries.
         expected = {f"{ROOT_NAME}/{p}" for p in expected_files}
         expected.add(f"{ROOT_NAME}/{ALWAYS_REGENERATED}")
+        for rel in (injected or {}):
+            expected.add(f"{ROOT_NAME}/{rel}")
         missing = sorted(expected - set(names))
         extra = sorted(set(names) - expected)
         if missing:
@@ -455,6 +505,9 @@ def main() -> int:
     ap.add_argument("--previous", help="baseline archive for the changelog diff")
     ap.add_argument("--no-previous", action="store_true",
                     help="skip the diff; treat every file as added")
+    ap.add_argument("--plan", metavar="FILE.md",
+                    help="externally prepared commit plan to inject into the "
+                         "archive at .release-internal/commit-plan-*.md")
     ap.add_argument("--explain", action="store_true",
                     help="print every withheld path and the rule that withheld it")
     args = ap.parse_args()
@@ -466,18 +519,22 @@ def main() -> int:
     files, withheld = collect(ignore, explain=args.explain)
     total_bytes = sum((PROJECT / f).stat().st_size for f in files)
 
+    baseline_path_used = None
     if args.no_previous:
         baseline, baseline_name = None, None
     elif args.previous:
         baseline = read_baseline(args.previous)
+        baseline_path_used = args.previous
         baseline_name = Path(args.previous).name
         if baseline is None:
             print(f"! baseline not readable: {args.previous}", file=sys.stderr)
     else:
         prev = find_previous_zip()
         baseline = read_baseline(prev) if prev else None
+        baseline_path_used = prev
         baseline_name = prev.name if prev else None
 
+    stamp = datetime.now()
     archive_path = unique_archive_path()
 
     # The changelog is written to disk first so it is packaged like any other
@@ -487,9 +544,20 @@ def main() -> int:
     (PROJECT / ALWAYS_REGENERATED).write_text(changelog_text, encoding="utf-8")
 
     package_files, _ = collect(ignore)     # re-collect to include the changelog
-    write_archive(package_files, archive_path)
 
-    problems = verify(archive_path, package_files, ignore)
+    # Inject the externally prepared plan under the reserved path. It is read
+    # from outside the project, held in memory, and never written to disk here.
+    injected = {}
+    if args.plan:
+        plan_name = f"{PLAN_PREFIX}-{stamp.strftime('%Y%m%d-%H%M%S')}.md"
+        plan_text = load_release_plan(args.plan)
+        injected[f"{RELEASE_INTERNAL}/{plan_name}"] = plan_text.encode("utf-8")
+    else:
+        print("! no --plan supplied: building without an internal commit plan")
+
+    write_archive(package_files, archive_path, extra_entries=injected)
+
+    problems = verify(archive_path, package_files, ignore, injected)
 
     size_kb = archive_path.stat().st_size / 1024
     print(f"\nArchive : {archive_path.name}")
@@ -509,6 +577,8 @@ def main() -> int:
           f"{ROOT_NAME + '/tools/build-preview.js' in names}  (must be True)")
 
     git_ignored = [(r, w) for r, w in withheld if w.startswith(".gitignore")]
+    for rel in injected:
+        print(f"Internal plan injected: {rel}")
     print(f"Withheld by .gitignore: {len(git_ignored)}")
     for rel, why in git_ignored:
         print(f"  - {rel}   [{why}]")

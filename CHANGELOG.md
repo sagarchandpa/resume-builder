@@ -10,6 +10,24 @@
 
 ---
 
+## v1.8 — plan generator removed from the public project
+
+**No application files changed.** Tooling and documentation only.
+
+| File | Status | What changed |
+| --- | --- | --- |
+| `tools/commit-plan.py` | **deleted** | The commit-plan generator is no longer part of the public project |
+| `tools/package-project.py` | changed | No longer imports or requires a generator; accepts an externally prepared plan via `--plan FILE.md` and injects it at `.release-internal/commit-plan-*.md` |
+| `README.md` | changed | `tools/` tree no longer lists the generator; documents `--plan` |
+| `PACKAGING.md` | changed | §4c states the plan is injected from an external file and that no generator is published |
+| `CHANGELOG.md` | changed | This section |
+
+The archive layout, naming convention and exclusion rules are unchanged. The
+public repository still ships `tools/package-project.py`, which remains
+responsible for building the Full Project ZIP and injecting the plan.
+
+---
+
 ## v1.7 — internal commit plan moved inside the archive
 
 **No application files changed.** Packaging and documentation only.

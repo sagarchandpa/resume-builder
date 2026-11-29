@@ -195,6 +195,20 @@
     <section class="preview-panel" aria-label="Resume preview">
       <div class="preview-toolbar">
         <span>A4 preview</span>
+
+        <!-- Paper view: reduces screen glare from the white sheet.
+             Preview only — export always prints true white (see style.css §10). -->
+        <div class="paper-controls">
+          <span class="pc-label" id="paper-view-label">Paper</span>
+          <div class="segmented" role="group" aria-labelledby="paper-view-label">
+            <button type="button" data-paper-view="white" aria-pressed="true"  title="True white — what gets printed">White</button>
+            <button type="button" data-paper-view="warm"  aria-pressed="false" title="Warm ivory — softer on the eyes">Warm</button>
+            <button type="button" data-paper-view="sepia" aria-pressed="false" title="Sepia — low-glare reading mode">Sepia</button>
+            <button type="button" data-paper-view="night" aria-pressed="false" title="Night — dark page for dark mode">Night</button>
+          </div>
+          <span class="pc-note" id="paper-view-note">Export stays white</span>
+        </div>
+
         <span class="preview-note">Print settings: A4 · Margins “None” · Background graphics ON</span>
       </div>
 

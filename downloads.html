@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resume Builder — downloads</title>
+  <style>
+    :root { color-scheme: light dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 32px 20px;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      background: #f1f3f7;
+      color: #16191f;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background: #0f131a; color: #e8ebf2; }
+      .card { background: #171c25 !important; border-color: #2b3341 !important; }
+      .meta { color: #aab3c2 !important; }
+      .btn.secondary { background: #1f2531 !important; border-color: #2b3341 !important; color: #e8ebf2 !important; }
+      a.plain { color: #8ab4ff !important; }
+      code { background: #1f2531 !important; color: #e8ebf2 !important; }
+    }
+    .wrap { width: 100%; max-width: 720px; }
+    h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -.02em; }
+    .sub { margin: 0 0 22px; color: #7c8698; font-size: 13.5px; }
+    .card {
+      background: #fff;
+      border: 1px solid #e2e6ee;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 2px rgba(16, 24, 40, .06);
+    }
+    .card h2 { font-size: 15px; margin: 0 0 6px; display: flex; align-items: center; gap: 8px; }
+    .badge {
+      font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .06em; padding: 2px 7px; border-radius: 999px;
+      background: #eaf0ff; color: #2563eb;
+    }
+    .badge.alt { background: #e8f5ec; color: #1c7a3e; }
+    .meta { font-size: 12.5px; color: #4b5363; margin: 0 0 14px; line-height: 1.55; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      height: 38px; padding: 0 16px; border-radius: 8px; text-decoration: none;
+      font-size: 13.5px; font-weight: 600; border: 1px solid transparent;
+      background: #2563eb; color: #fff;
+    }
+    .btn:hover { filter: brightness(.94); }
+    .btn.secondary { background: #fff; border-color: #e2e6ee; color: #16191f; }
+    ul { margin: 10px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.7; }
+    code { background: #f1f3f7; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+    .foot { font-size: 12px; color: #7c8698; text-align: center; margin-top: 18px; line-height: 1.6; }
+    a.plain { color: #2563eb; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Resume Builder</h1>
+    <p class="sub">v1.2 — dark mode + paper views. Pick the download you need.</p>
+
+    <div class="card">
+      <h2>Full project <span class="badge alt">recommended</span></h2>
+      <p class="meta">
+        Always the complete current project — source, docs, screenshots, dev
+        server, single-file build. Single root folder <code>resume-builder/</code>,
+        timestamped filename, with an <code>UPDATE-CHANGELOG.md</code> inside.
+      </p>
+      <div class="row">
+        <a class="btn" data-full-zip href="downloads/resume-builder-agent-update-20261128-164025.zip" download>⬇ Download full project (.zip)</a>
+        <a class="btn secondary" href="./">Open the app</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Changed files only <span class="badge">v1.2</span></h2>
+      <p class="meta">
+        Just what changed for the paper views, if you already have the project and
+        only want to replace a few files. Unzip over your existing folder.
+      </p>
+      <div class="row">
+        <a class="btn" href="downloads/resume-builder-changed-files.zip" download>⬇ Download changed files (.zip)</a>
+      </div>
+      <ul>
+        <li><code>index.html</code> — paper control in the toolbar</li>
+        <li><code>css/style.css</code> — paper palette + views</li>
+        <li><code>js/app.js</code> — paper view state</li>
+        <li><code>js/sample-data.js</code> — corrected sample</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Single file</h2>
+      <p class="meta">
+        One self-contained HTML file — CSS and JS inlined. Good for emailing a demo
+        or opening straight from disk with no server.
+      </p>
+      <div class="row">
+        <a class="btn secondary" href="dist/resume-builder.html" download="resume-builder.html">⬇ resume-builder.html</a>
+      </div>
+    </div>
+
+    <p class="foot">
+      Files are served from the running dev server.
+      If a link fails, the server may have stopped — restart it with
+      <code>python3 tools/serve.py</code>.
+    </p>
+  </div>
+</body>
+</html>

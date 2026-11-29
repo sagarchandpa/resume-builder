@@ -243,6 +243,77 @@ kbd {
   min-width: 82px;
 }
 
+/* Paper view switch (segmented control in the preview toolbar) */
+.paper-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.paper-controls .pc-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.segmented button {
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 11.5px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background-color .15s, color .15s;
+}
+
+.segmented button:hover { color: var(--ink); }
+
+.segmented button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+:root[data-theme="dark"] .segmented button[aria-pressed="true"] {
+  color: var(--ink);
+}
+
+.segmented button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Small swatch so each view is identifiable at a glance. */
+.segmented button::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border: 1px solid rgba(0, 0, 0, .18);
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: var(--swatch, #fff);
+}
+.segmented button[data-paper-view="warm"]  { --swatch: #f8f5ef; }
+.segmented button[data-paper-view="sepia"] { --swatch: #f2e8d5; }
+.segmented button[data-paper-view="night"] { --swatch: #161a21; }
+
+.pc-note {
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
 .theme-icon {
   font-size: 13px;
   line-height: 1;
@@ -262,7 +333,8 @@ body,
 .field textarea,
 .field select,
 .repeat-item,
-.topbar {
+.topbar,
+.resume {
   transition: background-color .18s ease, color .18s ease, border-color .18s ease;
 }
 
@@ -504,17 +576,96 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
      inherit the UI --accent, or a dark-theme accent would leak into the PDF.
      The literal #2563eb is only a fallback when no value has been set yet. */
   --accent: var(--resume-accent, #2563eb);
+
+  /* ---- Paper palette -----------------------------------------------------
+     These describe the SHEET, not the app. Defaults = true white paper with
+     black-ish ink, which is what gets exported and printed. A "paper view"
+     class (view-warm / view-sepia / view-night) only overrides these values,
+     so the document's actual layout never changes — just its rendering.
+
+     Rule for anyone editing this file: colours INSIDE the resume must use
+     these tokens, never literals. That is what keeps every view consistent.
+     ---------------------------------------------------------------------- */
+  --paper: #ffffff;
+  --paper-ink: #1b1f26;          /* body text            */
+  --paper-ink-soft: #2b303a;     /* bullets, paragraphs  */
+  --paper-ink-mid: #4b5363;      /* contact, sub-lines   */
+  --paper-ink-faint: #6b7484;    /* dates / meta column  */
+  --paper-rule: #d8dee9;         /* section underline    */
+  --paper-rule-strong: #c9cfda;  /* classic rules        */
+  --paper-rule-soft: #e3e8f1;    /* modern rules         */
+  --paper-rule-compact: #cfd6e2; /* compact header rule  */
+  --paper-placeholder: #aab3c2;  /* empty-state text     */
+  /* Accent as painted on the paper. In the night view the user's accent is
+     usually too dark to read, so it is mixed toward white. */
+  --paper-accent: var(--accent);
+
   width: 794px;
   min-height: 1123px;
   margin: 0 auto;
   padding: 54px 58px;
-  background: #fff;
-  color: #1b1f26;
+  background: var(--paper);
+  color: var(--paper-ink);
   color-scheme: light;
   font-size: 13.5px;
   line-height: 1.55;
   box-shadow: var(--shadow-paper);
   transform-origin: top center;
+}
+
+/* ---------- 6b. Paper views (screen only, never exported) ----------------
+   "Pure white attracts the eye and creates glare" — on a backlit screen a
+   full-bleed #fff sheet is significantly brighter than its surroundings. These
+   views lower the sheet's luminance while keeping the text at full contrast.
+   Measured relative luminance drops from 1.00 (white) to ~0.90 (warm),
+   ~0.80 (sepia) and ~0.01 (night). None of them changes the exported file.
+   ------------------------------------------------------------------------ */
+
+/* Warm — the most subtle. A faint ivory that removes the glare without the
+   page reading as "tinted". Comfortable for long editing sessions. */
+.resume.view-warm {
+  --paper: #f8f5ef;
+  --paper-ink: #1e1c18;
+  --paper-ink-soft: #302c26;
+  --paper-ink-mid: #544e45;
+  --paper-ink-faint: #776f63;
+  --paper-rule: #e0d9cc;
+  --paper-rule-strong: #d3cab9;
+  --paper-rule-soft: #e8e2d6;
+  --paper-rule-compact: #d8d0c1;
+  --paper-placeholder: #b0a797;
+}
+
+/* Sepia — clearly a reading mode. Useful at night or under low ambient light;
+   obviously a preview treatment, so it reads as a view rather than a style. */
+.resume.view-sepia {
+  --paper: #f2e8d5;
+  --paper-ink: #2b2418;
+  --paper-ink-soft: #3d3425;
+  --paper-ink-mid: #5f5340;
+  --paper-ink-faint: #83755c;
+  --paper-rule: #ddcfb4;
+  --paper-rule-strong: #cdbc9c;
+  --paper-rule-soft: #e6dac3;
+  --paper-rule-compact: #d5c7ad;
+  --paper-placeholder: #b3a48a;
+}
+
+/* Night — inverts the sheet for dark-mode users. The accent is mixed toward
+   white so a deep blue stays legible on a dark page. */
+.resume.view-night {
+  --paper: #161a21;
+  --paper-ink: #e7eaf0;
+  --paper-ink-soft: #d3d8e2;
+  --paper-ink-mid: #a9b2c1;
+  --paper-ink-faint: #8e97a6;
+  --paper-rule: #2f3846;
+  --paper-rule-strong: #3a4553;
+  --paper-rule-soft: #29313d;
+  --paper-rule-compact: #333c4a;
+  --paper-placeholder: #6f7887;
+  --paper-accent: color-mix(in srgb, var(--accent) 55%, #ffffff);
+  color-scheme: dark;
 }
 
 /* Shared resume pieces */
@@ -533,7 +684,7 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   margin-top: 4px;
   font-size: 14.5px;
   font-weight: 550;
-  color: var(--accent);
+  color: var(--paper-accent);
 }
 
 .res-contact {
@@ -542,7 +693,7 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   gap: 4px 14px;
   margin-top: 9px;
   font-size: 12px;
-  color: #4b5363;
+  color: var(--paper-ink-mid);
 }
 .res-contact span { position: relative; }
 
@@ -555,8 +706,8 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   font-weight: 700;
   letter-spacing: .12em;
   text-transform: uppercase;
-  color: #1b1f26;
-  border-bottom: 1px solid #d8dee9;
+  color: var(--paper-ink);
+  border-bottom: 1px solid var(--paper-rule);
 }
 
 .res-item { margin-bottom: 12px; }
@@ -576,13 +727,13 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 
 .res-item-sub {
   font-size: 12.5px;
-  color: #4b5363;
+  color: var(--paper-ink-mid);
 }
 
 .res-item-meta {
   flex: 0 0 auto;
   font-size: 11.5px;
-  color: #6b7484;
+  color: var(--paper-ink-faint);
   white-space: nowrap;
 }
 
@@ -590,7 +741,7 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   margin: 6px 0 0;
   padding-left: 16px;
   font-size: 12.8px;
-  color: #2b303a;
+  color: var(--paper-ink-soft);
 }
 .res-bullets li { margin-bottom: 3px; }
 .res-bullets li:last-child { margin-bottom: 0; }
@@ -598,7 +749,7 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 .res-para {
   margin-top: 5px;
   font-size: 12.8px;
-  color: #2b303a;
+  color: var(--paper-ink-soft);
 }
 
 .res-skills { display: flex; flex-direction: column; gap: 4px; }
@@ -619,7 +770,7 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   text-transform: uppercase;
 }
 .template-classic .res-role {
-  color: #444a56;
+  color: var(--paper-ink-mid);
   font-style: italic;
   font-weight: 400;
   letter-spacing: .04em;
@@ -628,8 +779,8 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 .template-classic .res-section-title {
   text-align: center;
   letter-spacing: .16em;
-  color: #2b303a;
-  border-bottom: 1px solid #c9cfda;
+  color: var(--paper-ink-soft);
+  border-bottom: 1px solid var(--paper-rule-strong);
 }
 .template-classic .res-item-head { display: block; }
 .template-classic .res-item-meta { margin-top: 1px; }
@@ -637,12 +788,12 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 /* Modern — accent bar header, sans, two-column skills */
 .resume.template-modern .res-header {
   padding-bottom: 14px;
-  border-bottom: 3px solid var(--accent);
+  border-bottom: 3px solid var(--paper-accent);
 }
 .template-modern .res-name { font-size: 31px; }
 .template-modern .res-section-title {
-  color: var(--accent);
-  border-bottom: 1px solid #e3e8f1;
+  color: var(--paper-accent);
+  border-bottom: 1px solid var(--paper-rule-soft);
 }
 .template-modern .res-skills {
   display: grid;
@@ -655,7 +806,7 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 }
 .template-modern .res-skill-row b {
   display: block;
-  color: var(--accent);
+  color: var(--paper-accent);
   font-size: 11.5px;
   letter-spacing: .02em;
 }
@@ -673,7 +824,7 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   justify-content: space-between;
   gap: 2px 16px;
   padding-bottom: 8px;
-  border-bottom: 1px solid #cfd6e2;
+  border-bottom: 1px solid var(--paper-rule-compact);
 }
 .template-compact .res-name { font-size: 23px; }
 .template-compact .res-role { margin: 0; font-size: 12.5px; }
@@ -686,7 +837,7 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 .template-compact .res-section-title {
   margin-bottom: 6px;
   font-size: 10.5px;
-  color: var(--accent);
+  color: var(--paper-accent);
   border-bottom: none;
 }
 .template-compact .res-item { margin-bottom: 8px; }
@@ -699,7 +850,7 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   display: grid;
   place-items: center;
   min-height: 300px;
-  color: #aab3c2;
+  color: var(--paper-placeholder);
   font-size: 13px;
   text-align: center;
   font-family: var(--font);
@@ -763,7 +914,30 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   }
 
   body { background: #fff !important; color: #000; }
-  .resume { background: #fff !important; color: #1b1f26 !important; }
+
+  /* THE EXPORT GUARANTEE.
+     Paper views exist to reduce screen glare; they must never reach the PDF.
+     Resetting the tokens here (not just background/color) also restores the
+     rule and body-text colours, so a resume exported from the sepia or night
+     view is identical to one exported from white. */
+  .resume,
+  .resume.view-warm,
+  .resume.view-sepia,
+  .resume.view-night {
+    --paper: #ffffff;
+    --paper-ink: #1b1f26;
+    --paper-ink-soft: #2b303a;
+    --paper-ink-mid: #4b5363;
+    --paper-ink-faint: #6b7484;
+    --paper-rule: #d8dee9;
+    --paper-rule-strong: #c9cfda;
+    --paper-rule-soft: #e3e8f1;
+    --paper-rule-compact: #cfd6e2;
+    --paper-accent: var(--accent);
+    background: #fff !important;
+    color: #1b1f26 !important;
+    color-scheme: light;
+  }
 
   .topbar,
   .form-panel,

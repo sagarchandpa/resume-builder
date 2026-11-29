@@ -20,6 +20,11 @@
      ---------------------------------------------------------------------- */
   const STORAGE_KEY = 'resume-builder:data:v1';
   const THEME_KEY = 'resume-builder:theme';   // 'light' | 'dark'
+  const PAPER_VIEW_KEY = 'resume-builder:paper-view';  // screen-only presentation
+
+  /* Paper views reduce glare from the white sheet. 'white' is the true export
+     appearance; the others are preview treatments and are stripped on export. */
+  const PAPER_VIEWS = ['white', 'warm', 'sepia', 'night'];
 
   const els = {
     form: document.querySelector('.form-panel'),
@@ -35,6 +40,10 @@
     btnImport: document.getElementById('btn-import'),
     importFile: document.getElementById('import-file'),
     themeToggle: document.getElementById('theme-toggle'),
+    paperButtons: Array.prototype.slice.call(
+      document.querySelectorAll('[data-paper-view]')
+    ),
+    paperNote: document.getElementById('paper-view-note'),
     experienceList: document.getElementById('experience-list'),
     educationList: document.getElementById('education-list'),
     skillsList: document.getElementById('skills-list'),
@@ -56,6 +65,9 @@
         fullName: '', jobTitle: '', email: '', phone: '',
         location: '', website: '', links: ''
       },
+      // Screen-only presentation, deliberately NOT part of the exported JSON:
+      // a resume file should describe content, never how someone's screen looks.
+      paperView: 'white',
       summary: '',
       experience: [],
       education: [],
@@ -72,6 +84,11 @@
     ['experience', 'education', 'skills', 'projects'].forEach(function (key) {
       if (!Array.isArray(merged[key])) merged[key] = [];
     });
+
+    // paperView is a UI preference, so it must never come from imported data.
+    // It is restored separately from its own storage key at boot.
+    delete merged.paperView;
+
     return merged;
   }
 
@@ -351,7 +368,9 @@
       state.experience.length || state.education.length ||
       state.skills.length || state.projects.length;
 
-    els.resume.className = 'resume template-' + (state.template || 'classic');
+    els.resume.className =
+      'resume template-' + (state.template || 'classic') +
+      (paperView && paperView !== 'white' ? ' view-' + paperView : '');
     // --resume-accent, not --accent: the resume keeps its own colour no matter
     // which UI theme is active (see style.css §6).
     els.resume.style.setProperty('--resume-accent', state.accent || '#2563eb');
@@ -713,7 +732,51 @@
   }
 
   /* ----------------------------------------------------------------------
-     8. Theme (dark mode)
+     8. Paper view (screen glare control)
+
+     Four presentations of the same sheet:
+       white  true white — identical to the exported PDF
+       warm   faint ivory, removes glare without looking "tinted"
+       sepia  low-glare reading mode
+       night  dark page, for dark-mode users
+
+     The layout never changes; only the paper's colour tokens do (style.css
+     §6b). A class on #resume is the switch, so the print rules can reset it
+     wholesale — see the "export guarantee" block in style.css §10.
+     ---------------------------------------------------------------------- */
+
+  let paperView = 'white';
+
+  function setPaperView(view, opts) {
+    const options = opts || {};
+    const next = PAPER_VIEWS.indexOf(view) === -1 ? 'white' : view;
+    paperView = next;
+
+    if (options.save !== false) {
+      try { localStorage.setItem(PAPER_VIEW_KEY, next); } catch (err) { /* ignore */ }
+    }
+
+    els.paperButtons.forEach(function (btn) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.paperView === next));
+    });
+
+    if (els.paperNote) {
+      els.paperNote.textContent = next === 'white'
+        ? 'Export stays white'
+        : 'Preview only — export stays white';
+    }
+
+    renderResume();
+  }
+
+  els.paperButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      setPaperView(btn.dataset.paperView);
+    });
+  });
+
+  /* ----------------------------------------------------------------------
+     9. Theme (dark mode)
 
      The <html data-theme="..."> attribute is the single switch; all colours
      for the UI live in the :root[data-theme="dark"] block in style.css.
@@ -787,10 +850,29 @@
   }
 
   /* ----------------------------------------------------------------------
-     9. Boot
+     10. Boot
      ---------------------------------------------------------------------- */
   state = load();
-  syncFormFromState();
-  renderResume();
-  syncThemeToggle();   // the theme itself was applied by the inline <head> script
+
+  // Restore the paper view before the first render so there is no flash of
+  // white for a user who prefers the sepia or night sheet.
+  try {
+    paperView = localStorage.getItem(PAPER_VIEW_KEY) || 'white';
+  } catch (err) {
+    paperView = 'white';
+  }
+  if (PAPER_VIEWS.indexOf(paperView) === -1) paperView = 'white';
+
+  syncFormFromState();          // also renders the sections
+  setPaperView(paperView, { save: false });
+  syncThemeToggle();            // the theme itself was applied by the inline <head> script
+
+  /* Auto-pair the paper with the UI theme on FIRST VISIT only. Someone who
+     opens the app on a dark system shouldn't be hit with a full-white sheet.
+     Once the user picks a paper view themselves, this never touches it again. */
+  try {
+    if (!localStorage.getItem(PAPER_VIEW_KEY) && currentTheme() === 'dark') {
+      setPaperView('night', { save: false });
+    }
+  } catch (err) { /* ignore */ }
 })();

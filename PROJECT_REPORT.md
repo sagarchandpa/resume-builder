@@ -7,7 +7,7 @@
 | **Type** | Front-end only; no backend, no database, no build tools |
 | **Author** | Sagar Chandpa |
 | **Date** | 28 November 2026 |
-| **Version** | 1.1 |
+| **Version** | 1.2 |
 
 ---
 
@@ -31,7 +31,10 @@ browser's own print engine.
 1. Build a working resume generator using only HTML, CSS and JavaScript, so the
    whole codebase stays readable to a student or a single developer.
 2. Provide **instant visual feedback** — the resume must update as the user
-   types, not after a "generate" click.
+   types, not after a "generate" click. Crucially, that feedback must be
+   comfortable to look at: a full-white A4 sheet on a backlit screen is the
+   brightest object in the interface and causes glare, so the preview needs its
+   own appearance controls that do not compromise what gets exported.
 3. Guarantee **consistent output**: three professional templates, one accent
    colour, identical structure everywhere.
 4. Produce a **real A4 PDF** without pulling in a PDF library.
@@ -49,7 +52,9 @@ browser's own print engine.
 - Unlimited entries in every repeatable section, add and remove at will.
 - Three templates (Classic, Modern, Compact) and a free choice of accent colour.
 - Light and dark themes for the interface, following the OS by default and
-  remembered once chosen — while the resume paper stays white in both.
+  remembered once chosen.
+- Four paper presentations (White, Warm, Sepia, Night) to control screen glare
+  from the sheet, with a guarantee that none of them affects the export.
 - Live A4 preview at true proportions (794 × 1123 px at 96 dpi).
 - Print / Save-as-PDF with a dedicated print stylesheet.
 - Auto-save to `localStorage`, plus JSON export and import.
@@ -153,13 +158,13 @@ No PDF library is involved. The browser's print engine already produces text
 
 | File | Lines (approx.) | Role |
 | --- | --- | --- |
-| `index.html` | 211 | Shell, form cards, preview container, theme bootstrap |
-| `css/style.css` | 810 | Tokens, light + dark palettes, layout, three templates, responsive, print |
-| `js/app.js` | 796 | State, renderers, events, persistence, theme |
+| `index.html` | 225 | Shell, form cards, preview + paper controls, theme bootstrap |
+| `css/style.css` | 984 | Tokens, light + dark palettes, paper palette + views, layout, three templates, responsive, print |
+| `js/app.js` | 878 | State, renderers, events, persistence, theme, paper view |
 | `js/sample-data.js` | 91 | Sample resume data |
 | `tools/build-preview.js` | 38 | Optional single-file bundler |
-| `tools/serve.py` | 79 | Dev server (no-cache, correct MIME types) |
-| **Total** | **2,025** | |
+| `tools/serve.py` | 62 | Dev server (no-cache, correct MIME types) |
+| **Total** | **2,278** | |
 
 Notable implementation details:
 
@@ -214,6 +219,14 @@ screenshots and generated PDFs.
 | 20 | OS dark, explicit light saved | App stays light | Pass |
 | 21 | `Ctrl/Cmd + Shift + D` | Toggles the theme | Pass |
 | 22 | 420 px viewport in dark mode | Toggle reachable, no horizontal overflow | Pass |
+| 23 | Switch between the four paper views | Colour changes, layout identical | Pass |
+| 24 | Paper luminance per view | 1.000 / 0.915 / 0.814 / 0.010 | Pass |
+| 25 | Body contrast, all views | ≥ 7:1 | Pass (12.7–16.4:1) |
+| 26 | Night-view accent legibility | Mixed toward white | Pass (~7:1) |
+| 27 | **Export from each of the four views** | **Pixel-identical PDFs** | Pass — one distinct hash |
+| 28 | Paper view survives reload | Restored | Pass |
+| 29 | `paperView` absent from exported JSON | No such key | Pass |
+| 30 | Dark OS, first visit | Night paper auto-selected | Pass |
 
 The print test was verified at the file level, not just by eye: each template was
 rendered to PDF and the page count and text coverage inspected (1,760–1,793
@@ -223,9 +236,14 @@ tighter print rhythm described in §5.
 
 ### 6.3 Known issues
 
-- Dark mode is a UI preference only and is intentionally absent from the
-  exported JSON, so a resume shared between users is identical regardless of the
-  sender's theme.
+- Dark mode and the paper view are UI preferences only and are intentionally
+  absent from the exported JSON, so a resume shared between users is identical
+  regardless of the sender's theme or sheet presentation.
+- Paper views reduce glare but do not dim the display; screen brightness remains
+  the operating system's job.
+- `color-mix()`, used to lighten the accent on the night paper, requires a
+  2023-or-later browser. Older engines fall back to the raw accent, which is
+  legible but lower contrast.
 - A very long resume (four or more roles with many bullets) will still need two
   pages. `break-inside: avoid` keeps entries from splitting, but the browser
   decides the break point, so a page can end with visible white space.
@@ -248,7 +266,7 @@ All six objectives were met:
 - Refreshing, closing the tab, or even resetting the app loses nothing that was
   exported.
 
-The finished codebase is about 2,000 lines across six files, two-fifths of which
+The finished codebase is about 2,280 lines across six files, two-fifths of which
 is CSS — small enough to read end to end in one sitting, which was an explicit objective.
 
 ---
@@ -267,6 +285,8 @@ is CSS — small enough to read end to end in one sitting, which was an explicit
 | Paper stays white in dark mode | Inverting the whole preview | The paper represents the printed sheet; inverting it would make the on-screen preview disagree with the exported PDF. The UI darkens, the document does not. |
 | Separate `--resume-accent` | One shared `--accent` | The resume's colour is content; the UI's accent is chrome. Sharing one variable let a theme change alter the user's chosen resume colour. |
 | Inline theme script in `<head>` | Applying the theme in `app.js` | Only an inline, pre-stylesheet script can set the attribute early enough to avoid a white flash. |
+| Paper views (screen) vs fixed white export | Letting the view reach the PDF, or tinting the document itself | Tinting the artefact would make the resume indistinguishable from a design choice. View state and document state are separated so the user can dim the sheet without lying to themselves about the output. |
+| `--paper*` token palette for the sheet | Per-view component overrides | A view becomes ~12 lines of variables, cannot break layout, and can be reset wholesale in one print rule. |
 
 ---
 
@@ -289,16 +309,20 @@ is CSS — small enough to read end to end in one sitting, which was an explicit
 ## 10. Future work
 
 1. A third theme (pure-black OLED), which only requires a new token block and a
-   three-way cycle in `toggleTheme()`.
-2. **Drag-and-drop reordering** of experience, education and projects.
-3. **Tag-style skills input** so skills can be reordered individually.
-4. **Exact pagination** via a PDF library, for resumes that legitimately need
+   three-way cycle in `toggleTheme()`. The same pattern applies to adding a
+   fifth paper view.
+2. A companion **dark paper template** — a genuine two-column dark resume
+   design, for the niche case where a dark document is wanted in the artefact
+   itself rather than only on screen.
+3. **Drag-and-drop reordering** of experience, education and projects.
+4. **Tag-style skills input** so skills can be reordered individually.
+5. **Exact pagination** via a PDF library, for resumes that legitimately need
    two pages with controlled breaks.
-5. **Photo and sidebar templates**, plus a two-column layout family.
-6. **Share by URL** — encode the state into the fragment; a small resume fits
+6. **Photo and sidebar templates**, plus a two-column layout family.
+7. **Share by URL** — encode the state into the fragment; a small resume fits
    comfortably.
-7. **Multiple saved resumes** with names, using IndexedDB.
-8. **Accessibility pass** — `aria-expanded` on the collapsible cards, a
+8. **Multiple saved resumes** with names, using IndexedDB.
+9. **Accessibility pass** — `aria-expanded` on the collapsible cards, a
    screen-reader audit, and keyboard-visible focus on every generated control.
 
 ---
@@ -308,7 +332,7 @@ is CSS — small enough to read end to end in one sitting, which was an explicit
 The project set out to show that a genuinely useful document tool does not need
 a framework, a server or a dependency tree. It needs a clear data model, a
 rendering function that trusts that model, and a stylesheet that understands
-paper. The Resume Builder meets every objective set in §2 in about two thousand
+paper. The Resume Builder meets every objective set in §2 in under 2,300
 lines of HTML, CSS and JavaScript, and its structure leaves room for each of the
 extensions in §10 without a rewrite.
 
@@ -341,5 +365,6 @@ resume-builder/
 ├── README.md
 ├── DOCUMENTATION.md
 ├── DARK-MODE.md                dark mode implementation notes
+├── PAPER-VIEWS.md              paper glare control and export guarantee
 └── PROJECT_REPORT.md           (this document)
 ```

@@ -70,6 +70,9 @@ Ten numbered sections. Key ones:
   This is the *entire* dark mode: because every UI colour is a custom property,
   no component needs its own `dark:` rule. The resume paper (`.resume`) is
   deliberately excluded and keeps literal white/dark values.
+- **§6b paper views** — `.view-warm`, `.view-sepia`, `.view-night` override the
+  `--paper*` token palette only. Screen-only presentation; the print block
+  resets those tokens so the export is always white.
 - **§7 templates** — `.template-classic`, `.template-modern`,
   `.template-compact` override typography and spacing only.
 - **§10 print** — hides the toolbar and the entire form, removes the shadow and
@@ -77,6 +80,13 @@ Ten numbered sections. Key ones:
   `break-inside: avoid` to sections so entries are not split across pages, and
   forces white backgrounds so printing from dark mode still yields a normal
   white resume.
+
+### `tools/package-project.py`
+Builds the distributable Full Project ZIP. Standard library only, so it runs
+under the same Python that unpacks the archive on Windows. It walks the project,
+applies the exclusion rules, writes `UPDATE-CHANGELOG.md` (CRC32 diff against the
+previous package), then re-opens the finished archive to assert the contract.
+See [`PACKAGING.md`](PACKAGING.md).
 
 ### `tools/build-preview.js`
 Optional Node script. Inlines `css/style.css`, `js/sample-data.js` and
@@ -137,6 +147,7 @@ The app uses two keys:
 | --- | --- |
 | `resume-builder:data:v1` | The resume itself (below) |
 | `resume-builder:theme` | `'light'` or `'dark'` — UI preference only |
+| `resume-builder:paper-view` | `'white'`/`'warm'`/`'sepia'`/`'night'` — screen presentation only |
 
 - Key: `resume-builder:data:v1`
 - Store: `localStorage` (per origin, per browser — **not** synced between
@@ -195,6 +206,14 @@ The app uses two keys:
 
 Full detail, including the line-by-line change map: [`DARK-MODE.md`](DARK-MODE.md).
 
+### Paper view
+| Function | Purpose |
+| --- | --- |
+| `setPaperView(view, opts)` | The only writer: sets the `view-*` class on `#resume`, persists it, updates `aria-pressed` and the note. `opts.save === false` restores without writing. |
+| `paperView` | Module-level current view; also exposed in `state` for the renderer. |
+
+Full detail: [`PAPER-VIEWS.md`](PAPER-VIEWS.md).
+
 ### Events
 | Trigger | Handler |
 | --- | --- |
@@ -206,6 +225,7 @@ Full detail, including the line-by-line change map: [`DARK-MODE.md`](DARK-MODE.m
 | `click` on toolbar buttons | Sample / Reset / Print / Export / Import. |
 | `keydown` `Ctrl/Cmd + S` | Immediate save (and `preventDefault` so the browser's Save dialog stays closed). |
 | `click` on `#theme-toggle` | `toggleTheme()`. |
+| `click` on `[data-paper-view]` | `setPaperView(button.dataset.paperView)`. |
 | `keydown` `Ctrl/Cmd + Shift + D` | `toggleTheme()`. |
 | `matchMedia('(prefers-color-scheme: dark)')` change | Re-applies the OS theme, but only if the user has not saved an explicit choice. |
 
@@ -292,8 +312,10 @@ rather than literal colours. Use `var(--surface)`, `var(--ink)`, `var(--line)`,
 `var(--accent-soft)` and so on — never `#fff` or `#333`.
 
 The one exception is the resume paper itself. Content that is part of the
-printed document must keep literal colours, because the paper is white in both
-themes.
+printed document must use the `--paper*` tokens (`var(--paper-ink)`,
+`var(--paper-rule)`, `var(--paper-accent)` …), never literals and never the UI
+tokens. That is what makes every paper view work without touching the component,
+and it is what lets the print block restore white in one rule.
 
 To preview what a new dark-mode colour looks like, add the override in the
 `:root[data-theme="dark"]` block rather than adding a `[data-theme]` selector
@@ -333,6 +355,9 @@ Manual checks that cover the whole surface:
 - [ ] Reload: the chosen theme persists, with no white flash.
 - [ ] Print while in dark mode: output is a normal white A4 PDF.
 - [ ] With no saved choice, setting the OS to dark makes the app start dark.
+- [ ] Each paper view changes the sheet colour but not the layout.
+- [ ] Exporting from warm / sepia / night yields the same white PDF as from white.
+- [ ] The paper view survives a reload and is absent from exported JSON.
 
 ---
 
@@ -344,6 +369,8 @@ Manual checks that cover the whole surface:
 - No drag-and-drop reordering — items are ordered as added.
 - `localStorage` is per browser; there is no cloud sync or account.
 - No photo support or two-column sidebar template yet.
+- Paper views are presentation only; a genuinely tinted resume would need a new
+  template, not a view.
 - Only two themes (light / dark). A third would require cycling in
   `toggleTheme()`; see `DARK-MODE.md` §6.
 - Accessibility: labels are properly associated and buttons have titles, but the

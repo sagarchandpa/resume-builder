@@ -1,0 +1,118 @@
+# Changelog — what to replace in your project
+
+> **Packaging changed in v1.3.** The Full Project ZIP is now produced by
+> `tools/package-project.py` and follows a fixed contract for the Windows
+> PowerShell importer: `resume-builder-agent-update-YYYYMMDD-HHmmss.zip`, a
+> single `resume-builder/` root, forward-slash paths, a generated
+> `UPDATE-CHANGELOG.md`, and hard exclusions for `.git/`, `.env*`,
+> `node_modules/`, logs and backups. The old `resume-builder.zip` name is no
+> longer produced. See [`PACKAGING.md`](PACKAGING.md).
+
+---
+
+## v1.4 — `dist/` excluded, `.gitignore` enforced
+
+**No application files changed.** Packaging and docs only.
+
+| File | Status | What changed |
+| --- | --- | --- |
+| `tools/package-project.py` | changed | `dist/` added to `EXCLUDED_DIRS`; new `.gitignore` evaluator; archive verified against ignore rules; `--explain` flag; withheld-paths table in the changelog |
+| `PACKAGING.md` | changed | Contract updated; `.gitignore` inspection section with validation results |
+| `README.md` | changed | Notes that `dist/` is not shipped |
+| `CHANGELOG.md` | changed | This section |
+
+`dist/resume-builder.html` is no longer packaged — it is generated output and
+git-ignored. `tools/build-preview.js` remains included, so it can be regenerated:
+
+```bash
+node tools/build-preview.js
+```
+
+---
+
+## v1.3 — Packaging contract
+
+**No application files changed.** This release only affects how the project is
+packaged and documented.
+
+| File | Status | What changed |
+| --- | --- | --- |
+| `tools/package-project.py` | new | Builds the contract-compliant Full Project ZIP |
+| `PACKAGING.md` | new | The contract, exclusions, verification results, PowerShell notes |
+| `downloads.html` | changed | Full Project button now points at the timestamped archive |
+| `README.md`, `DOCUMENTATION.md` | changed | Package command + tool documentation |
+| `CHANGELOG.md` | changed | This section |
+| Application source (`index.html`, `css/`, `js/`, `dist/`) | **unchanged** | — |
+
+Everything below is cumulative: the final zip already contains all of it.
+
+---
+
+## v1.2 — Paper views (glare control)
+
+**Files to replace: `index.html`, `css/style.css`, `js/app.js`**
+
+| File | Status | What changed |
+| --- | --- | --- |
+| `index.html` | **changed** | Paper control added to `.preview-toolbar` (~line 145) |
+| `css/style.css` | **changed** | `--paper*` token palette; `.view-warm` / `.view-sepia` / `.view-night`; segmented-control styles; print reset |
+| `js/app.js` | **changed** | Paper-view state + `setPaperView()`; `normalize()` drops `paperView` from imports |
+| `PAPER-VIEWS.md` | new | Full spec of this feature |
+| `docs/paper-*.png` | new | One screenshot per view |
+
+Nothing else needs touching. `js/sample-data.js` is unchanged since v1.1, and
+`tools/`, `dist/` are optional extras.
+
+---
+
+## v1.1 — Dark mode + your details
+
+**Files to replace: `index.html`, `css/style.css`, `js/app.js`, `js/sample-data.js`**
+
+| File | Status | What changed |
+| --- | --- | --- |
+| `index.html` | **changed** | Inline anti-flash theme script (11–21); `#theme-toggle` button (53–58) |
+| `css/style.css` | **changed** | Dark palette `:root[data-theme="dark"]` (44–72); new UI tokens; paper accent isolation |
+| `js/app.js` | **changed** | Theme module; `--resume-accent` instead of `--accent` |
+| `js/sample-data.js` | **changed** | Your name, email, GitHub/LinkedIn (`sagarchandpa`) |
+| `DARK-MODE.md` | new | Dark mode implementation notes |
+| `docs/screenshot-dark.png` | new | Dark mode screenshot |
+
+Bug fixed in this version: `renderContact()` was splitting the location field on
+commas, so `Bhavnagar, Gujarat, India` broke into three contact items.
+
+---
+
+## v1.0 — Initial build
+
+Everything: `index.html`, `css/style.css`, `js/app.js`, `js/sample-data.js`,
+`README.md`, `DOCUMENTATION.md`, `PROJECT_REPORT.md`.
+
+---
+
+## If you only want the changed files
+
+If your local project already matches an earlier version, replace **just these
+three** and you are current:
+
+```
+index.html
+css/style.css
+js/app.js
+```
+
+Plus `js/sample-data.js` if you want the corrected sample resume.
+
+---
+
+## If you want the whole thing fresh
+
+Unzip `resume-builder.zip` over your folder (or into an empty one) and you have
+the complete project, including docs, screenshots and the dev server.
+
+Verify after copying — open the app and check:
+
+- [ ] The **Paper** control appears in the preview toolbar (v1.2)
+- [ ] The 🌙 **Dark** button appears in the top bar (v1.1)
+- [ ] `Load sample` fills in **Sagar Chandpa** (v1.1)
+- [ ] The location reads `Bhavnagar, Gujarat, India` on one line (v1.1 bug fix)

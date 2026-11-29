@@ -6,9 +6,15 @@ build step, no dependencies — plain **HTML, CSS and JavaScript**.
 
 ![Resume Builder — form and live preview](docs/screenshot.png)
 
-Dark mode (the paper deliberately stays white — it is the printed document):
+Dark mode with the night paper (auto-selected on a dark system):
 
-![Dark mode](docs/screenshot-dark.png)
+![Dark mode with the night paper](docs/screenshot-paper-night.png)
+
+The paper control — glare reduction that never reaches the exported PDF:
+
+| White (export) | Warm | Sepia | Night |
+| --- | --- | --- | --- |
+| ![White](docs/paper-white.png) | ![Warm](docs/paper-warm.png) | ![Sepia](docs/paper-sepia.png) | ![Night](docs/paper-night.png) |
 
 | Modern | Classic | Compact |
 | --- | --- | --- |
@@ -24,12 +30,18 @@ Dark mode (the paper deliberately stays white — it is the printed document):
   education, skill groups and projects.
 - **Dark mode** — a top-bar switch with a full dark palette, remembered across
   visits and following your OS preference until you choose. `Ctrl/Cmd + Shift + D`
-  toggles it. The resume paper stays white on purpose: it represents the printed
-  sheet, so the preview always matches the PDF. See [`DARK-MODE.md`](DARK-MODE.md).
+  toggles it. See [`DARK-MODE.md`](DARK-MODE.md).
+- **Paper views** — a pure-white A4 sheet is the brightest thing on a backlit
+  screen and causes glare. Four sheet presentations fix that: **White** (what
+  prints), **Warm** (faint ivory, luminance 1.00 → 0.92), **Sepia**, and
+  **Night** (dark page, auto-selected for dark-mode users). All four are
+  **preview only** — export is always true white, verified pixel-identical.
+  See [`PAPER-VIEWS.md`](PAPER-VIEWS.md).
 - **Auto-save** — everything is stored in `localStorage`; closing the tab
   loses nothing. `Ctrl/Cmd + S` forces a save.
 - **Export PDF** — `Download PDF` (or `Ctrl/Cmd + P`) opens the browser print
-  dialog. The print stylesheet strips the whole UI and outputs a clean A4 page.
+  dialog. The print stylesheet strips the whole UI, restores true-white paper
+  regardless of the active paper view, and outputs a clean A4 page.
 - **JSON backup** — export your resume to a `.json` file and import it back
   later, or move it between browsers.
 - **Safe rendering** — all user text is escaped before it reaches the DOM, so a
@@ -75,13 +87,16 @@ resume-builder/
 │   └── app.js              state, rendering, events, autosave
 ├── tools/
 │   ├── serve.py            dev server (no-cache, correct MIME types)
-│   └── build-preview.js    bundles everything into one file (optional)
-├── dist/
-│   └── resume-builder.html single-file build, generated
+│   ├── build-preview.js    bundles everything into one file (optional)
+│   └── package-project.py  builds the Full Project ZIP (see PACKAGING.md)
+├── dist/                   generated, git-ignored, NOT packaged
+│   └── resume-builder.html single-file build
 ├── docs/                   screenshots used by these docs
 ├── README.md
 ├── DOCUMENTATION.md        data model, function reference, extension guide
 ├── DARK-MODE.md            dark mode: how it works, line-by-line change map
+├── PAPER-VIEWS.md          paper glare control: views, export guarantee, tests
+├── PACKAGING.md            Full Project ZIP contract for the Windows importer
 └── PROJECT_REPORT.md       aims, design decisions, testing, conclusions
 ```
 
@@ -119,6 +134,11 @@ no logic.
 
 **Retune the dark theme** — every dark colour is in one block:
 `:root[data-theme="dark"]` in `css/style.css`. Nothing else needs touching.
+
+**Retune the paper or add a paper view** — the sheet's colours are the `--paper*`
+tokens on `.resume`; each view is a ~12-line override block. Register the new
+name in `PAPER_VIEWS`, add a button, and remember to add it to the print reset
+selector. Full steps in [`PAPER-VIEWS.md`](PAPER-VIEWS.md) §5.
 
 ## Browser support
 

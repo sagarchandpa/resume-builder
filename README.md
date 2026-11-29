@@ -6,6 +6,19 @@ step, no runtime dependencies — plain **HTML, CSS and vanilla JavaScript**.
 
 ![Resume Builder — form and live preview](docs/screenshot.png)
 
+The header groups the product identity, document settings and application
+actions into three distinct areas:
+
+| Light | Dark |
+| --- | --- |
+| ![Header, light](docs/header-light.png) | ![Header, dark](docs/header-dark.png) |
+
+The brand mark is an inline SVG document sheet with a folded corner — vector, no
+external assets, legible from 30px up. `Download PDF` is the primary action;
+Reset is deliberately the quietest control and still asks for confirmation.
+Below 1020px the settings and actions wrap onto their own rows, and below 560px
+`Download PDF` becomes a full-width button so nothing is clipped.
+
 Dark mode with the night paper (selected automatically on a dark system):
 
 ![Dark mode with the night paper](docs/screenshot-paper-night.png)
@@ -159,7 +172,7 @@ resume-builder/
 │   └── commit-plan.py          writes the internal commit plan to downloads/
 ├── dist/                       generated, git-ignored, NOT packaged
 │   └── resume-builder.html     single-file build
-├── docs/                       14 screenshots used by these documents
+├── docs/                       19 screenshots used by these documents
 ├── downloads/                  generated ZIPs + internal commit plans
 │                               (git-ignored, never packaged)
 ├── downloads.html              download page for the packaged releases

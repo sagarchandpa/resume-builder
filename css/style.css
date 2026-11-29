@@ -30,6 +30,18 @@
   --danger-soft: #fdf3f2;         /* danger hover background */
   --placeholder: #a7b0c0;
   --topbar-bg: rgba(255, 255, 255, .92);
+  /* Header: a restrained slate rail that anchors the product identity.
+     Deliberately slightly darker than the page so the workspace reads as
+     "below" the chrome rather than beside it. */
+  --hdr-bg: #fbfcfe;
+  --hdr-line: #e4e8f0;
+  --hdr-label: #6b7484;
+  --hdr-group: #f4f6fa;
+  --hdr-group-line: #e6eaf2;
+  --hdr-ctrl: #ffffff;
+  --hdr-ctrl-line: #dbe1ec;
+  --logo-bg: linear-gradient(160deg, #2f6df6 0%, #1d4ed8 100%);
+  --logo-fold: #c7d8ff;
   --ok: #34a853;                  /* autosave dot */
   --warn: #f0a500;                /* autosave dot while saving */
   --radius: 10px;
@@ -66,6 +78,15 @@
   --danger-soft: #2a1a19;
   --placeholder: #5c6577;
   --topbar-bg: rgba(23, 28, 37, .92);
+  --hdr-bg: #10141b;
+  --hdr-line: #232a36;
+  --hdr-label: #8b95a6;
+  --hdr-group: #171d27;
+  --hdr-group-line: #262e3c;
+  --hdr-ctrl: #1b2230;
+  --hdr-ctrl-line: #2d3646;
+  --logo-bg: linear-gradient(160deg, #3b7bff 0%, #1d4ed8 100%);
+  --logo-fold: #9dbcff;
   --ok: #3ddc84;
   --warn: #ffc043;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, .5);
@@ -109,69 +130,216 @@ kbd {
 }
 
 /* ---------- 3. Top bar ---------- */
+/*  A three-part rail: brand | document settings | application actions.
+    Groups are visually separated cards rather than a single row of loose
+    controls, which is what made the previous header read as "some inputs". */
+
 .topbar {
   position: sticky;
   top: 0;
   z-index: 20;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 20px;
-  background: var(--topbar-bg);
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid var(--line);
+  gap: 12px 18px;
+  padding: 10px 18px;
+  background: var(--hdr-bg);
+  border-bottom: 1px solid var(--hdr-line);
+  box-shadow: 0 1px 0 rgba(16, 24, 40, .02);
 }
 
+/* ---- Brand ---- */
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-weight: 650;
-  letter-spacing: -.01em;
+  min-width: 0;
 }
 
 .brand-logo {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-weight: 700;
-  font-size: 15px;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  background: var(--logo-bg);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .18), inset 0 1px 0 rgba(255, 255, 255, .18);
 }
 
-.topbar-actions {
+.brand-logo svg {
+  width: 21px;
+  height: 21px;
+  display: block;
+}
+
+/* White sheet, translucent fold, blue-grey text lines cut from the sheet. */
+.brand-logo .logo-sheet { fill: #ffffff; }
+.brand-logo .logo-fold  { fill: var(--logo-fold); }
+.brand-logo .logo-lines rect { fill: #2563eb; opacity: .82; }
+
+.brand-text {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.brand-name {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -.014em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.brand-tag {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--hdr-label);
+  white-space: nowrap;
+}
+
+/* ---- Groups ---- */
+.hdr-group {
+  display: flex;
   align-items: center;
   gap: 8px;
+  padding: 4px;
+  border: 1px solid var(--hdr-group-line);
+  border-radius: 11px;
+  background: var(--hdr-group);
 }
 
-.field-inline {
-  display: inline-flex;
+.hdr-settings { justify-self: center; }
+.hdr-actions  { justify-self: end; }
+
+/* Hairline inside a group, between settings and between reset/PDF+theme. */
+.hdr-sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 2px 2px;
+  background: var(--hdr-group-line);
+  flex: 0 0 auto;
+}
+
+/* ---- Labelled controls ---- */
+.hdr-field {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
+  gap: 7px;
+  padding-left: 6px;
+}
+
+.hdr-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--hdr-label);
+  white-space: nowrap;
+}
+
+.hdr-control {
+  display: flex;
+  align-items: center;
+}
+
+.hdr-control select,
+.hdr-control input[type="color"] {
+  height: 30px;
+  border: 1px solid var(--hdr-ctrl-line);
+  border-radius: 8px;
+  background: var(--hdr-ctrl);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color .14s, box-shadow .14s, background-color .14s;
+}
+
+.hdr-control select {
+  min-width: 106px;
+  padding: 0 26px 0 9px;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23707a8b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 7px center;
+  background-size: 12px;
+}
+
+.hdr-control input[type="color"] {
+  width: 42px;
+  padding: 3px;
+}
+
+.hdr-control select:hover,
+.hdr-control input[type="color"]:hover { border-color: #c4cddd; }
+
+.hdr-control select:focus-visible,
+.hdr-control input[type="color"]:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* ---- Header buttons ---- */
+.hdr-btn {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 550;
+  letter-spacing: -.005em;
+  white-space: nowrap;
+}
+
+.hdr-btn.ghost {
+  background: var(--hdr-ctrl);
+  border-color: var(--hdr-ctrl-line);
   color: var(--ink-soft);
 }
-
-.field-inline select,
-.field-inline input[type="color"] {
-  height: 32px;
-  padding: 0 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+.hdr-btn.ghost:hover {
   background: var(--surface);
-  cursor: pointer;
+  border-color: #c4cddd;
+  color: var(--ink);
 }
 
-.field-inline input[type="color"] {
-  width: 38px;
-  padding: 2px;
+/* Reset: available, but visually quieter than the other actions. */
+.hdr-btn--quiet {
+  color: var(--hdr-label) !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none;
+}
+.hdr-btn--quiet:hover {
+  color: var(--ink) !important;
+  background: var(--hdr-ctrl) !important;
+  border-color: var(--hdr-ctrl-line) !important;
+}
+
+.hdr-btn--primary {
+  padding: 0 14px;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(37, 99, 235, .28);
+}
+
+.hdr-btn--theme {
+  gap: 6px;
+}
+.hdr-btn--theme .theme-icon {
+  font-size: 12.5px;
+  line-height: 1;
+}
+.hdr-btn--theme .theme-label { font-size: 13px; }
+
+/* Dark theme: correct the slate rail so groups stay legible. */
+:root[data-theme="dark"] .hdr-control select:hover,
+:root[data-theme="dark"] .hdr-control input[type="color"]:hover,
+:root[data-theme="dark"] .hdr-btn.ghost:hover {
+  border-color: #3a4453;
 }
 
 /* Buttons */
@@ -238,11 +406,6 @@ kbd {
 .btn.icon:hover { color: var(--danger); border-color: var(--danger-line); background: var(--danger-soft); }
 
 /* Theme toggle */
-.theme-toggle {
-  gap: 5px;
-  min-width: 82px;
-}
-
 /* Paper view switch (segmented control in the preview toolbar) */
 .paper-controls {
   display: flex;
@@ -314,15 +477,6 @@ kbd {
   color: var(--ink-faint);
 }
 
-.theme-icon {
-  font-size: 13px;
-  line-height: 1;
-}
-
-/* In dark mode the button offers the way back to light, so it shows the sun.
-   app.js swaps the glyph and label text; this keeps the emoji from inheriting
-   any odd line-height from the button. */
-:root[data-theme="dark"] .theme-toggle .theme-icon { filter: none; }
 
 /* Smooth the change without animating the initial paint (no transition on the
    very first frame, which would flash). */
@@ -862,6 +1016,29 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   .resume { transform: none; zoom: 0.82; }
 }
 
+/* Tablet and below: brand + settings share the first row, actions take the
+   second and wrap among themselves. Nothing ever overflows horizontally. */
+@media (max-width: 1020px) {
+  .topbar {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "brand settings"
+      "actions actions";
+    gap: 8px 14px;
+  }
+  .brand { grid-area: brand; }
+  .hdr-settings { grid-area: settings; justify-self: end; }
+  .hdr-actions {
+    grid-area: actions;
+    /* Hug the content — stretching the group produced a large empty
+       bordered box across the row at tablet widths. */
+    justify-self: end;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+}
+
 @media (max-width: 900px) {
   .layout {
     grid-template-columns: 1fr;
@@ -881,10 +1058,39 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 }
 
 @media (max-width: 560px) {
-  .topbar { padding: 10px 14px; }
-  .topbar-actions { width: 100%; }
-  .btn.primary { flex: 1; }
-  .theme-toggle { min-width: 0; }
+  .topbar {
+    padding: 9px 12px;
+    gap: 8px 10px;
+  }
+  .brand-logo { width: 30px; height: 30px; border-radius: 9px; }
+  .brand-logo svg { width: 19px; height: 19px; }
+  .brand-name { font-size: 14.5px; }
+  .brand-tag { display: none; }
+
+  .hdr-group { gap: 6px; padding: 4px; }
+  /* Visually hidden, NOT display:none — the <label> still wraps the control,
+     so the select keeps its accessible name at small widths. */
+  .hdr-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  .hdr-field { padding-left: 0; }
+  .hdr-control select { min-width: 92px; }
+  .hdr-btn { padding: 0 10px; font-size: 12.5px; }
+
+  /* Keep the primary action full-width and last in the row. */
+  .hdr-actions { flex-wrap: wrap; }
+  .hdr-btn--primary { order: 3; flex: 1 1 100%; height: 36px; }
+  .hdr-actions .hdr-sep { display: none; }
+  .hdr-btn--theme { margin-left: auto; }
   .grid-2,
   .repeat-row,
   .repeat-row.three { grid-template-columns: 1fr; }

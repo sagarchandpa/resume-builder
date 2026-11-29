@@ -10,6 +10,24 @@
 
 ---
 
+## v1.6 — header & brand identity redesign
+
+**Visual-only change to the header.** No JavaScript was modified.
+
+| File | Status | What changed |
+| --- | --- | --- |
+| `index.html` | changed | Header markup restructured into brand / document-settings / actions groups; inline SVG document logo replaces the "R" square |
+| `css/style.css` | changed | New `--hdr-*` and `--logo-*` tokens in both palettes; header block rewritten as a three-part grid; group cards, refined controls, quiet Reset, responsive rules at 1020px and 560px |
+| `docs/header-light.png`, `header-dark.png`, `header-mobile-light.png`, `header-mobile-dark.png`, `header-before-after.png` | added | Header screenshots and a before/after strip |
+| `docs/screenshot.png`, `screenshot-dark.png` | changed | Re-captured with the new header |
+
+Every existing control ID, `data-*` attribute, class hook (including
+`.theme-icon` / `.theme-label`, which `syncThemeToggle()` writes to) and event
+listener is unchanged. Verified: the A4 preview and the exported PDF are
+pixel-identical to the previous build in both themes.
+
+---
+
 ## v1.5 — documentation and release-management pass
 
 **No application files changed.** Documentation, tooling and release artifacts.

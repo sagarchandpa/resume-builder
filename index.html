@@ -26,32 +26,63 @@
 
   <!-- ================= TOP BAR ================= -->
   <header class="topbar">
+
+    <!-- ---------- Brand ---------- -->
     <div class="brand">
-      <span class="brand-logo">R</span>
-      <span class="brand-text">Resume Builder</span>
+      <span class="brand-logo" aria-hidden="true">
+        <!-- Vector mark: document sheet, folded top-right corner, three text
+             lines cut out in the brand blue. No external asset. -->
+        <svg viewBox="0 0 24 24" focusable="false" role="presentation">
+          <path class="logo-sheet"
+                d="M7 2.5h7.1a2 2 0 0 1 1.42.59l4.39 4.4A2 2 0 0 1 20.5 8.9V19a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 19V5A2.5 2.5 0 0 1 7 2.5Z" />
+          <path class="logo-fold"
+                d="M14.1 2.5v3.9a2 2 0 0 0 2 2h3.9a2 2 0 0 0-.55-1.41l-3.94-3.94a2 2 0 0 0-1.41-.55Z" />
+          <g class="logo-lines">
+            <rect x="8" y="11.1" width="8.4" height="1.5" rx=".75" />
+            <rect x="8" y="14.4" width="8.4" height="1.5" rx=".75" />
+            <rect x="8" y="17.7" width="5.2" height="1.5" rx=".75" />
+          </g>
+        </svg>
+      </span>
+      <span class="brand-text">
+        <span class="brand-name">Resume Builder</span>
+        <span class="brand-tag">Workspace</span>
+      </span>
     </div>
 
-    <div class="topbar-actions">
-      <label class="field-inline">
-        <span>Template</span>
-        <select id="template-select">
-          <option value="classic">Classic</option>
-          <option value="modern">Modern</option>
-          <option value="compact">Compact</option>
-        </select>
+    <!-- ---------- Document settings ---------- -->
+    <div class="hdr-group hdr-settings" role="group" aria-label="Document settings">
+      <label class="hdr-field">
+        <span class="hdr-label">Template</span>
+        <span class="hdr-control">
+          <select id="template-select">
+            <option value="classic">Classic</option>
+            <option value="modern">Modern</option>
+            <option value="compact">Compact</option>
+          </select>
+        </span>
       </label>
 
-      <label class="field-inline">
-        <span>Accent</span>
-        <input type="color" id="accent-input" value="#2563eb" />
-      </label>
+      <span class="hdr-sep" aria-hidden="true"></span>
 
-      <button type="button" class="btn ghost" id="btn-sample">Load sample</button>
-      <button type="button" class="btn ghost" id="btn-reset">Reset</button>
-      <button type="button" class="btn primary" id="btn-print">Download PDF</button>
+      <label class="hdr-field">
+        <span class="hdr-label">Accent</span>
+        <span class="hdr-control hdr-control--color">
+          <input type="color" id="accent-input" value="#2563eb" />
+        </span>
+      </label>
+    </div>
+
+    <!-- ---------- Application actions ---------- -->
+    <div class="hdr-group hdr-actions" role="group" aria-label="Application actions">
+      <button type="button" class="btn ghost hdr-btn" id="btn-sample">Load sample</button>
+      <button type="button" class="btn ghost hdr-btn hdr-btn--quiet" id="btn-reset">Reset</button>
+      <button type="button" class="btn primary hdr-btn hdr-btn--primary" id="btn-print">Download PDF</button>
+
+      <span class="hdr-sep" aria-hidden="true"></span>
 
       <!-- Dark mode switch. Mirrored to <html data-theme> by js/app.js. -->
-      <button type="button" class="btn ghost theme-toggle" id="theme-toggle"
+      <button type="button" class="btn ghost hdr-btn hdr-btn--theme theme-toggle" id="theme-toggle"
               aria-pressed="false" title="Switch to dark theme">
         <span class="theme-icon" aria-hidden="true">🌙</span>
         <span class="theme-label">Dark</span>

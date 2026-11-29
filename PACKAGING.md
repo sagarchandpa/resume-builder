@@ -200,26 +200,34 @@ entries.
 
 ---
 
-## 4c. The internal commit plan is not part of the package
+## 4c. The internal commit plan (archive-only)
 
-`tools/commit-plan.py` writes a planning document to the **download folder**,
-outside the project tree:
+Since v1.7 the internal commit plan **ships inside the Full Project ZIP** at a
+reserved archive path:
 
 ```
-downloads/resume-builder-commit-plan-YYYYMMDD-HHmmss.md
+resume-builder/.release-internal/commit-plan-YYYYMMDD-HHmmss.md
 ```
 
-It is a separate download and is deliberately excluded from every archive:
+It is generated separately from the project source and injected at build time:
 
 | Guarantee | How it is enforced |
 | --- | --- |
-| Never inside the project directory | Written to `downloads/`, which is in `EXCLUDED_DIRS` |
-| Never inside the Full Project ZIP | `downloads/` is pruned from the walk; verified by entry scan for `commit-plan.*\.md` |
-| Never staged or committed | `resume-builder-commit-plan-*.md` is listed in `.gitignore` (unanchored, so it matches at any depth) |
+| Never written to the project directory | `commit-plan.py` returns text; it has no write path. `.release-internal/` is in `EXCLUDED_DIRS`, so even a stray copy could not be collected. |
+| Exactly one plan per archive | One injected entry per build; `verify()` asserts the expected set matches exactly. |
+| Not an ordinary project file | Written with `zipfile.writestr()` from memory, not `zf.write()` from disk. |
+| Not a separate download | The packager no longer emits a `.md` beside the ZIP. |
+| Cannot be staged accidentally | `.gitignore` lists `commit-plan-*.md`, `resume-builder-commit-plan-*.md` and `.release-internal/`. |
+
+`verify()` explicitly permits this one reserved path and rejects anything else
+that appears unexpectedly, so the exception stays narrow.
+
+The plan's Git commands are written for **Windows PowerShell 5.1**: separate
+copyable blocks, no backtick continuation (PowerShell escapes backticks) and no
+`&&` (unsupported in 5.1). The commit is a single line.
 
 `tools/commit-plan.py` itself **is** packaged — it is source. Only its output is
-withheld. The commit plan never runs `git add`, `git commit` or `git push`; it
-only writes a Markdown file.
+reserved. The script never runs `git add`, `git commit` or `git push`.
 
 ---
 

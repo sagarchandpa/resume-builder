@@ -10,6 +10,25 @@
 
 ---
 
+## v1.7 — internal commit plan moved inside the archive
+
+**No application files changed.** Packaging and documentation only.
+
+| File | Status | What changed |
+| --- | --- | --- |
+| `tools/commit-plan.py` | changed | Now renders the plan in memory (`render()`); writes nothing to disk. Subject and description are derived from the real diff. Git commands rewritten for PowerShell 5.1 with a single-line commit. |
+| `tools/package-project.py` | changed | Injects the plan at `resume-builder/.release-internal/commit-plan-YYYYMMDD-HHmmss.md`; `verify()` permits exactly that reserved path |
+| `.gitignore` | changed | Adds `commit-plan-*.md` and `.release-internal/` so the newer filenames stay unstaged |
+| `PACKAGING.md` | changed | §4c rewritten: the plan is now archive-only, not excluded |
+| `README.md` | changed | Tree and packaging notes updated |
+| `CHANGELOG.md` | changed | This section |
+
+The separate-download commit plan is retired: it is no longer produced beside the
+ZIP, is not written into the project directory, and `.release-internal/` is never
+created on disk.
+
+---
+
 ## v1.6 — header & brand identity redesign
 
 **Visual-only change to the header.** No JavaScript was modified.

@@ -12,3 +12,5 @@ Thumbs.db
 
 # internal commit plans — never committed (unanchored: matches at any depth)
 resume-builder-commit-plan-*.md
+commit-plan-*.md
+.release-internal/

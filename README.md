@@ -109,6 +109,10 @@ a fifth view are in [`PAPER-VIEWS.md`](PAPER-VIEWS.md).
   root directory, project-relative paths with forward slashes, and a generated
   `UPDATE-CHANGELOG.md` inside the archive listing added, modified and removed
   files.
+- **Archive-only internal plan** — each archive also carries a generated
+  `resume-builder/.release-internal/commit-plan-YYYYMMDD-HHmmss.md`. That
+  directory exists only inside the ZIP; it is never created in the project and
+  is not offered as a separate download.
 - **Archive exclusions** — `.git/`, environment secrets (`.env` and key files),
   `node_modules/`, generated output (`dist/`), temporary files, logs, backups,
   OS noise (`.DS_Store`, `Thumbs.db`) and previously generated ZIP archives.
@@ -173,8 +177,7 @@ resume-builder/
 ├── dist/                       generated, git-ignored, NOT packaged
 │   └── resume-builder.html     single-file build
 ├── docs/                       19 screenshots used by these documents
-├── downloads/                  generated ZIPs + internal commit plans
-│                               (git-ignored, never packaged)
+├── downloads/                  generated release ZIPs (git-ignored)
 ├── downloads.html              download page for the packaged releases
 ├── README.md                   this file
 ├── CHANGELOG.md                release history and what to replace

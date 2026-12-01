@@ -13,7 +13,7 @@ window.SAMPLE_RESUME = {
     jobTitle: 'Frontend Developer',
     email: 'sagar.chandpa@example.com',
     phone: '+91 98765 43210',
-    location: 'Bhavnagar, Gujarat, India',
+    location: 'Rajkot, Gujarat, India',
     website: '',
     links: 'linkedin.com/in/sagarchandpa, github.com/sagarchandpa'
   },

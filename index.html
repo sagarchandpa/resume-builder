@@ -20,6 +20,13 @@
     })();
   </script>
 
+  <!-- Favicon. Without an explicit reference the browser requests
+       /favicon.ico and logs a 404. The SVG is preferred; the multi-size .ico
+       is the fallback for browsers (and for /favicon.ico requests) that do not
+       accept SVG icons. -->
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -131,7 +138,7 @@
 
           <label class="field">
             <span>Location</span>
-            <input type="text" data-path="personal.location" placeholder="Bhavnagar, Gujarat" />
+            <input type="text" data-path="personal.location" placeholder="Rajkot, Gujarat" />
           </label>
 
           <label class="field">

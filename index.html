@@ -217,6 +217,20 @@
         </div>
       </details>
 
+      <!-- Export the finished resume. The existing header button prints to PDF;
+           these produce a file directly. Each format reads the same rendered
+           sheet, so the output matches the preview. -->
+      <div class="export-row" role="group" aria-label="Export resume">
+        <span class="export-row-label">Export resume</span>
+        <div class="export-buttons">
+          <button type="button" class="btn ghost small" data-export-format="pdf">PDF</button>
+          <button type="button" class="btn ghost small" data-export-format="docx">Word</button>
+          <button type="button" class="btn ghost small" data-export-format="svg">SVG</button>
+          <button type="button" class="btn ghost small" data-export-format="png">PNG</button>
+        </div>
+        <span class="export-status" id="export-status" role="status" aria-live="polite"></span>
+      </div>
+
       <div class="data-row">
         <button type="button" class="btn ghost small" id="btn-export">Export JSON</button>
         <button type="button" class="btn ghost small" id="btn-import">Import JSON</button>
@@ -258,6 +272,13 @@
   </main>
 
   <script src="js/sample-data.js"></script>
+  <script src="js/export-file.js"></script>
+  <script src="js/export-core.js"></script>
+  <script src="js/export-svg.js"></script>
+  <script src="js/export-png.js"></script>
+  <script src="js/export-pdf.js"></script>
+  <script src="js/export-docx.js"></script>
+  <script src="js/export-ui.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

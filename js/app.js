@@ -875,4 +875,55 @@
       setPaperView('night', { save: false });
     }
   } catch (err) { /* ignore */ }
+
+  /* ------------------------------------------------------------------------
+     12. Export (PDF / Word / SVG / PNG)
+
+     The building blocks live in js/export-*.js. This only supplies the
+     current state and the rendered sheet, and reports progress back into the
+     existing "Saved" status line plus the export row's own status text.
+
+     Kept last on purpose: everything above must be defined before an export
+     can run, and an export must never be able to break app start-up.
+     ------------------------------------------------------------------------ */
+  (function initExport() {
+    if (!window.ResumeExport || !window.ResumeExport.ui) return;
+
+    var statusEl = document.getElementById('export-status');
+    var busyLabel = '';
+
+    function setStatus(text, tone) {
+      if (!statusEl) return;
+      statusEl.textContent = text || '';
+      if (tone) statusEl.setAttribute('data-tone', tone);
+      else statusEl.removeAttribute('data-tone');
+    }
+
+    try {
+      window.ResumeExport.ui.init({
+        getState: function () { return state; },
+        getResume: function () { return els.resume; },
+        onStart: function (format) {
+          busyLabel = 'Preparing ' + (window.ResumeExport.ui.LABELS[format] || format) + '…';
+          setStatus(busyLabel);
+          flash(busyLabel);
+        },
+        onDone: function (format, result, message) {
+          setStatus(message, 'ok');
+          flash(message);
+          /* Leave the filename visible long enough to read or copy. */
+          window.setTimeout(function () {
+            if (statusEl && statusEl.textContent === message) setStatus('');
+          }, 6000);
+        },
+        onError: function (message) {
+          setStatus(message, 'error');
+          flash('Export failed');
+        }
+      });
+    } catch (err) {
+      /* An export failure must never stop the editor from working. */
+      if (window.console && console.error) console.error('Export init failed', err);
+    }
+  })();
 })();

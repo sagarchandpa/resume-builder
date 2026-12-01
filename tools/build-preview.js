@@ -21,12 +21,35 @@ html = html.replace(
   '<style>\n' + read('css/style.css') + '\n</style>'
 );
 
-// Replace the two script tags with inline copies, in the same order.
-html = html.replace(
-  /<script src="js\/sample-data\.js"><\/script>\s*<script src="js\/app\.js"><\/script>/,
-  '<script>\n' + read('js/sample-data.js') + '\n</script>\n' +
-  '<script>\n' + read('js/app.js') + '\n</script>'
-);
+// Inline every local script, in the order the page loads them. The list is
+// explicit so a renamed or missing file fails the build instead of quietly
+// producing a preview with dead export buttons.
+const SCRIPTS = [
+  'js/sample-data.js',
+  'js/export-file.js',
+  'js/export-core.js',
+  'js/export-svg.js',
+  'js/export-png.js',
+  'js/export-pdf.js',
+  'js/export-docx.js',
+  'js/export-ui.js',
+  'js/app.js'
+];
+
+const INDENT = '  ';
+const scriptTags = SCRIPTS
+  .map((file) => INDENT + '<script src="' + file + '"></script>')
+  .join('\n');
+const inlineScripts = SCRIPTS
+  .map((file) => INDENT + '<script>\n' + read(file) + '\n' + INDENT + '</script>')
+  .join('\n');
+
+if (!html.includes(scriptTags)) {
+  console.error('Build failed: the expected <script> block was not found in index.html.');
+  process.exit(1);
+}
+
+html = html.split(scriptTags).join(inlineScripts);
 
 if (html.includes('href="css/') || html.includes('src="js/')) {
   console.error('Build failed: an external link is still present.');

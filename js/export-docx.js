@@ -1,0 +1,488 @@
+/* ==========================================================================
+   export-docx.js — editable Word document
+   --------------------------------------------------------------------------
+   Builds a genuine .docx: an OOXML package (ZIP + WordprocessingML), opened
+   natively by Word, LibreOffice and Google Docs, with real headings, real
+   bold runs and real bullet lists. It is NOT an image of the resume and NOT
+   HTML renamed to .doc — every line stays editable text.
+
+   Why not reuse the measured SVG geometry here? A vector snapshot would be
+   pixel-faithful but useless to edit. A Word document has its own layout
+   engine, so this module reads the same `state` object the preview renders
+   from and expresses it as paragraphs, styles and numbering. It is the one
+   export that is intentionally re-authored rather than measured.
+
+   The ZIP writer below is minimal but correct: stored (uncompressed) entries
+   with CRC-32, which Word accepts. Avoiding DEFLATE keeps it dependency-free
+   and simple; these documents are small.
+   ========================================================================== */
+(function (global) {
+  'use strict';
+
+  var api = global.ResumeExport = global.ResumeExport || {};
+
+  /* ------------------------------------------------------------- zip ---- */
+
+  var CRC_TABLE = (function () {
+    var table = new Uint32Array(256);
+    for (var n = 0; n < 256; n++) {
+      var c = n;
+      for (var k = 0; k < 8; k++) {
+        c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      }
+      table[n] = c >>> 0;
+    }
+    return table;
+  })();
+
+  function crc32(bytes) {
+    var crc = 0xFFFFFFFF;
+    for (var i = 0; i < bytes.length; i++) {
+      crc = CRC_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+    }
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function utf8(text) {
+    if (global.TextEncoder) return new global.TextEncoder().encode(text);
+    var out = [];
+    for (var i = 0; i < text.length; i++) {
+      var c = text.charCodeAt(i);
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) out.push(0xC0 | (c >> 6), 0x80 | (c & 63));
+      else out.push(0xE0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    }
+    return new Uint8Array(out);
+  }
+
+  function dosDateTime(date) {
+    var time = ((date.getHours() & 31) << 11) | ((date.getMinutes() & 63) << 5) |
+      (Math.floor(date.getSeconds() / 2) & 31);
+    var day = (((date.getFullYear() - 1980) & 127) << 9) |
+      (((date.getMonth() + 1) & 15) << 5) | (date.getDate() & 31);
+    return { time: time, date: day };
+  }
+
+  /* files: [{ name, data: Uint8Array }] */
+  function zip(files, when) {
+    var stamp = dosDateTime(when || new Date());
+    var locals = [];
+    var centrals = [];
+    var offset = 0;
+
+    files.forEach(function (file) {
+      var nameBytes = utf8(file.name);
+      var crc = crc32(file.data);
+      var size = file.data.length;
+
+      var local = new Uint8Array(30 + nameBytes.length);
+      var lv = new DataView(local.buffer);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);          // version needed
+      lv.setUint16(6, 0, true);           // flags
+      lv.setUint16(8, 0, true);           // stored
+      lv.setUint16(10, stamp.time, true);
+      lv.setUint16(12, stamp.date, true);
+      lv.setUint32(14, crc, true);
+      lv.setUint32(18, size, true);
+      lv.setUint32(22, size, true);
+      lv.setUint16(26, nameBytes.length, true);
+      lv.setUint16(28, 0, true);
+      local.set(nameBytes, 30);
+
+      locals.push(local, file.data);
+
+      var central = new Uint8Array(46 + nameBytes.length);
+      var cv = new DataView(central.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);          // version made by
+      cv.setUint16(6, 20, true);          // version needed
+      cv.setUint16(8, 0, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint16(12, stamp.time, true);
+      cv.setUint16(14, stamp.date, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, size, true);
+      cv.setUint32(24, size, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint32(42, offset, true);
+      central.set(nameBytes, 46);
+
+      centrals.push(central);
+      offset += local.length + size;
+    });
+
+    var centralSize = centrals.reduce(function (sum, c) { return sum + c.length; }, 0);
+
+    var end = new Uint8Array(22);
+    var ev = new DataView(end.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, files.length, true);
+    ev.setUint16(10, files.length, true);
+    ev.setUint32(12, centralSize, true);
+    ev.setUint32(16, offset, true);
+
+    var all = locals.concat(centrals, [end]);
+    var total = all.reduce(function (sum, part) { return sum + part.length; }, 0);
+    var out = new Uint8Array(total);
+    var at = 0;
+    all.forEach(function (part) { out.set(part, at); at += part.length; });
+    return out;
+  }
+
+  /* ------------------------------------------------------------ XML ---- */
+
+  function xml(text) {
+    return String(text == null ? '' : text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;');
+  }
+
+  function hex(colour) {
+    var value = String(colour || '#2563eb').replace('#', '');
+    if (value.length === 3) {
+      value = value.split('').map(function (c) { return c + c; }).join('');
+    }
+    return /^[0-9a-fA-F]{6}$/.test(value) ? value.toUpperCase() : '2563EB';
+  }
+
+  /* A run of text. `opts` may set bold/size/colour/italic/allCaps. */
+  function run(text, opts) {
+    var o = opts || {};
+    var props = [];
+    if (o.italic) props.push('<w:i/>');
+    if (o.allCaps) props.push('<w:caps/>');
+    if (o.bold) props.push('<w:b/>');
+    if (o.colour) props.push('<w:color w:val="' + hex(o.colour) + '"/>');
+    if (o.size) props.push('<w:sz w:val="' + Math.round(o.size * 2) + '"/><w:szCs w:val="' + Math.round(o.size * 2) + '"/>');
+    if (o.spacing) props.push('<w:spacing w:val="' + Math.round(o.spacing * 20) + '"/>');
+    var rPr = props.length ? '<w:rPr>' + props.join('') + '</w:rPr>' : '';
+    return '<w:r>' + rPr + '<w:t xml:space="preserve">' + xml(text) + '</w:t></w:r>';
+  }
+
+  /* A paragraph. `opts` may set style, align, spacingBefore/After, border. */
+  function para(runs, opts) {
+    var o = opts || {};
+    var props = [];
+
+    if (o.style) props.push('<w:pStyle w:val="' + o.style + '"/>');
+    if (o.align) props.push('<w:jc w:val="' + o.align + '"/>');
+    if (o.numId) {
+      props.push('<w:numPr><w:ilvl w:val="0"/><w:numId w:val="' + o.numId + '"/></w:numPr>');
+    }
+    if (o.spacingBefore || o.spacingAfter) {
+      props.push('<w:spacing' +
+        (o.spacingBefore ? ' w:before="' + o.spacingBefore + '"' : '') +
+        (o.spacingAfter ? ' w:after="' + o.spacingAfter + '"' : '') + '/>');
+    }
+    if (o.border) {
+      props.push('<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="' + hex(o.border) + '"/></w:pBdr>');
+    }
+
+    var pPr = props.length ? '<w:pPr>' + props.join('') + '</w:pPr>' : '';
+    return '<w:p>' + pPr + (runs || '') + '</w:p>';
+  }
+
+  /* ---------------------------------------------------- document body ---- */
+
+  function buildDocument(state, accent) {
+    var p = state.personal || {};
+    var blocks = [];
+    var numId = 1;
+
+    /* ---- header: name, role, contact ---- */
+    blocks.push(para(run((p.fullName || 'Your Name'), { bold: true, size: 20 }), {
+      style: 'Name', spacingAfter: 60
+    }));
+
+    if (p.jobTitle) {
+      blocks.push(para(run(p.jobTitle, { size: 11, colour: accent }), {
+        style: 'Role', spacingAfter: 40
+      }));
+    }
+
+    var contact = [p.email, p.phone, p.location].filter(function (v) {
+      return v && String(v).trim();
+    }).map(function (v) { return String(v).trim(); });
+
+    [p.website, p.links].forEach(function (list) {
+      String(list || '').split(/[,;]/).forEach(function (part) {
+        var t = part.trim();
+        if (t) contact.push(t);
+      });
+    });
+
+    if (contact.length) {
+      blocks.push(para(run(contact.join('  ·  '), { size: 9, colour: '#4B5363' }), {
+        style: 'Contact', spacingAfter: 120
+      }));
+    }
+
+    function heading(title) {
+      blocks.push(para(run(String(title).toUpperCase(), { bold: true, size: 10.5, spacing: 1 }),
+        { style: 'SectionHeading', border: '#C9CFDA', spacingBefore: 220, spacingAfter: 60 }));
+    }
+
+    if (state.summary && String(state.summary).trim()) {
+      heading('Summary');
+      blocks.push(para(run(String(state.summary).trim(), { size: 10.5 }), { style: 'Body' }));
+    }
+
+    /* ---- experience ---- */
+    var experience = (state.experience || []).filter(function (job) {
+      return (job.role && job.role.trim()) || (job.company && job.company.trim());
+    });
+    if (experience.length) {
+      heading('Experience');
+      experience.forEach(function (job) {
+        blocks.push(para(
+          run(job.role || job.company || '', { bold: true, size: 10.5 }) +
+          (job.start || job.end
+            ? run('\t' + [job.start, job.end].filter(Boolean).join(' – '), { size: 9, colour: '#6B7484' })
+            : ''),
+          { style: 'ItemTitle', spacingBefore: 100 }
+        ));
+
+        var sub = [job.company, job.location].filter(function (v) { return v && v.trim(); }).join(' · ');
+        if (sub) blocks.push(para(run(sub, { size: 9.5, colour: '#4B5363' }), { style: 'ItemSub' }));
+
+        String(job.summary || '').split('\n').forEach(function (line) {
+          var text = line.trim();
+          if (!text) return;
+          blocks.push(para(run(text.replace(/^[-•*]\s*/, ''), { size: 10 }),
+            { style: 'Bullet', numId: numId }));
+        });
+        numId += 1;
+      });
+    }
+
+    /* ---- education ---- */
+    var education = (state.education || []).filter(function (edu) {
+      return (edu.degree && edu.degree.trim()) || (edu.school && edu.school.trim());
+    });
+    if (education.length) {
+      heading('Education');
+      education.forEach(function (edu) {
+        blocks.push(para(
+          run(edu.degree || edu.school || '', { bold: true, size: 10.5 }) +
+          (edu.start || edu.end
+            ? run('\t' + [edu.start, edu.end].filter(Boolean).join(' – '), { size: 9, colour: '#6B7484' })
+            : ''),
+          { style: 'ItemTitle', spacingBefore: 100 }
+        ));
+
+        var sub = [edu.school, edu.location].filter(function (v) { return v && v.trim(); }).join(' · ');
+        if (sub) blocks.push(para(run(sub, { size: 9.5, colour: '#4B5363' }), { style: 'ItemSub' }));
+        if (edu.details && edu.details.trim()) {
+          blocks.push(para(run(edu.details.trim(), { size: 10 }), { style: 'Body' }));
+        }
+      });
+    }
+
+    /* ---- skills ---- */
+    var skills = (state.skills || []).filter(function (g) {
+      return (g.category && g.category.trim()) || (g.items && g.items.trim());
+    });
+    if (skills.length) {
+      heading('Skills');
+      skills.forEach(function (group) {
+        var runs = '';
+        if (group.category && group.category.trim()) {
+          runs += run(group.category.trim() + ': ', { bold: true, size: 10 });
+        }
+        if (group.items) runs += run(String(group.items).trim(), { size: 10 });
+        blocks.push(para(runs, { style: 'Body', spacingAfter: 20 }));
+      });
+    }
+
+    /* ---- projects ---- */
+    var projects = (state.projects || []).filter(function (item) {
+      return (item.name && item.name.trim()) || (item.description && item.description.trim());
+    });
+    if (projects.length) {
+      heading('Projects');
+      projects.forEach(function (item) {
+        var runs = run(item.name || 'Project', { bold: true, size: 10.5 });
+        if (item.tech && item.tech.trim()) {
+          runs += run(' — ' + item.tech.trim(), { size: 9.5, colour: '#4B5363' });
+        }
+        if (item.link && item.link.trim()) {
+          runs += run('  ' + item.link.trim(), { size: 9, colour: accent });
+        }
+        blocks.push(para(runs, { style: 'ItemTitle', spacingBefore: 100 }));
+
+        String(item.description || '').split('\n').forEach(function (line) {
+          var text = line.trim();
+          if (!text) return;
+          blocks.push(para(run(text.replace(/^[-•*]\s*/, ''), { size: 10 }), { style: 'Body' }));
+        });
+      });
+    }
+
+    if (!blocks.length) {
+      throw new Error('Nothing to export — the resume is empty.');
+    }
+
+    return blocks.join('');
+  }
+
+  var STYLES = function (accent) { return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+'<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+  '<w:docDefaults><w:rPrDefault><w:rPr>' +
+    '<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>' +
+    '<w:sz w:val="21"/><w:szCs w:val="21"/>' +
+  '</w:rPr></w:rPrDefault>' +
+  '<w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault>' +
+  '</w:docDefaults>' +
+  '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/>' +
+    '<w:pPr><w:spacing w:after="0"/></w:pPr></w:style>' +
+  '<w:style w:type="paragraph" w:styleId="Name"><w:name w:val="Resume Name"/>' +
+    '<w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="left"/></w:pPr></w:style>' +
+  '<w:style w:type="paragraph" w:styleId="Role"><w:name w:val="Resume Role"/>' +
+    '<w:basedOn w:val="Normal"/></w:style>' +
+  '<w:style w:type="paragraph" w:styleId="Contact"><w:name w:val="Resume Contact"/>' +
+    '<w:basedOn w:val="Normal"/></w:style>' +
+  '<w:style w:type="paragraph" w:styleId="SectionHeading"><w:name w:val="Section Heading"/>' +
+    '<w:basedOn w:val="Normal"/><w:pPr><w:keepNext/></w:pPr></w:style>' +
+  '<w:style w:type="paragraph" w:styleId="Body"><w:name w:val="Resume Body"/>' +
+    '<w:basedOn w:val="Normal"/></w:style>' +
+  '<w:style w:type="paragraph" w:styleId="ItemTitle"><w:name w:val="Item Title"/>' +
+    '<w:basedOn w:val="Normal"/><w:pPr><w:keepNext/><w:tabs>' +
+      '<w:tab w:val="right" w:pos="9360"/></w:tabs></w:pPr></w:style>' +
+  '<w:style w:type="paragraph" w:styleId="ItemSub"><w:name w:val="Item Sub"/>' +
+    '<w:basedOn w:val="Normal"/><w:pPr><w:keepNext/></w:pPr></w:style>' +
+  '<w:style w:type="paragraph" w:styleId="Bullet"><w:name w:val="Resume Bullet"/>' +
+    '<w:basedOn w:val="Normal"/><w:pPr><w:ind w:left="360" w:hanging="180"/></w:pPr></w:style>' +
+  '<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/>' +
+    '<w:rPr><w:color w:val="' + hex(accent) + '"/></w:rPr></w:style>' +
+'</w:styles>'; };
+
+  var NUMBERING = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+'<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+  '<w:abstractNum w:abstractNumId="0">' +
+    '<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/>' +
+    '<w:lvlText w:val="•"/><w:lvlJc w:val="left"/>' +
+    '<w:pPr><w:ind w:left="360" w:hanging="180"/></w:pPr>' +
+    '<w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/></w:rPr></w:lvl>' +
+  '</w:abstractNum>' +
+  /* One num per list, so each role's bullets restart independently. */
+  (function () {
+    var out = '';
+    for (var i = 1; i <= 40; i++) {
+      out += '<w:num w:numId="' + i + '"><w:abstractNumId w:val="0"/></w:num>';
+    }
+    return out;
+  })() +
+'</w:numbering>';
+
+  var CONTENT_TYPES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+  '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+  '<Default Extension="xml" ContentType="application/xml"/>' +
+  '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+  '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
+  '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>' +
+  '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>' +
+'</Types>';
+
+  var ROOT_RELS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+  '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+  '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>' +
+'</Relationships>';
+
+  var DOC_RELS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+  '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+  '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>' +
+'</Relationships>';
+
+  function coreProps(title) {
+    var now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"' +
+      ' xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/"' +
+      ' xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">' +
+      '<dc:title>' + xml(title) + '</dc:title>' +
+      '<dc:creator>Resume Builder</dc:creator>' +
+      '<cp:lastModifiedBy>Resume Builder</cp:lastModifiedBy>' +
+      '<dcterms:created xsi:type="dcterms:W3CDTF">' + now + '</dcterms:created>' +
+      '<dcterms:modified xsi:type="dcterms:W3CDTF">' + now + '</dcterms:modified>' +
+      '</cp:coreProperties>';
+  }
+
+  /* A4 with 18mm side margins, 16mm top/bottom, mirroring the print CSS. */
+  var DOCUMENT = function (body) { return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"' +
+' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+  '<w:body>' + body +
+    '<w:sectPr>' +
+      '<w:pgSz w:w="11906" w:h="16838"/>' +
+      '<w:pgMar w:top="907" w:right="1020" w:bottom="907" w:left="1020" w:header="708" w:footer="708" w:gutter="0"/>' +
+    '</w:sectPr>' +
+  '</w:body>' +
+'</w:document>'; };
+
+  /* Build the package bytes. Exposed for tests. */
+  function buildDocx(state, options) {
+    var opts = options || {};
+    var when = opts.when || new Date();
+    var accent = opts.accent || state.accent || '#2563eb';
+    var title = opts.title ||
+      ((state.personal && state.personal.fullName) || 'Resume');
+
+    var files = [
+      { name: '[Content_Types].xml', data: utf8(CONTENT_TYPES) },
+      { name: '_rels/.rels', data: utf8(ROOT_RELS) },
+      { name: 'word/document.xml', data: utf8(DOCUMENT(buildDocument(state, accent))) },
+      { name: 'word/styles.xml', data: utf8(STYLES(accent)) },
+      { name: 'word/numbering.xml', data: utf8(NUMBERING) },
+      { name: 'word/_rels/document.xml.rels', data: utf8(DOC_RELS) },
+      { name: 'docProps/core.xml', data: utf8(coreProps(title)) }
+    ];
+
+    return zip(files, when);
+  }
+
+  /* Mirrors the preview's own "has anything" test: a resume with no name, no
+     summary and no entries is the empty state, not a document. */
+  function hasContent(state) {
+    var p = state.personal || {};
+    var text = function (v) { return v && String(v).trim(); };
+    if (text(p.fullName) || text(p.jobTitle) || text(p.email) ||
+        text(p.phone) || text(p.location) || text(p.website) || text(p.links)) return true;
+    if (text(state.summary)) return true;
+    return ['experience', 'education', 'skills', 'projects'].some(function (key) {
+      return (state[key] || []).some(function (item) {
+        return Object.keys(item || {}).some(function (field) { return text(item[field]); });
+      });
+    });
+  }
+
+  function downloadDocx(state, options) {
+    var opts = options || {};
+    if (!hasContent(state)) {
+      return Promise.reject(new Error('Nothing to export — the resume is empty.'));
+    }
+    var bytes = buildDocx(state, opts);
+    var blob = new Blob([bytes], {
+      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    });
+    var name = api.file.filename(opts.fullName || (state.personal || {}).fullName, 'docx', opts.when);
+    return {
+      filename: api.file.download(blob, name),
+      bytes: blob.size,
+      pages: 1
+    };
+  }
+
+  api.docx = {
+    build: buildDocx,
+    download: downloadDocx,
+    crc32: crc32,
+    zip: zip
+  };
+})(window);

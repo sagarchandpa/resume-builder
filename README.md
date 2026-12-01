@@ -46,7 +46,13 @@ Dark mode with the night paper (selected automatically on a dark system):
   `Ctrl/Cmd + S` forces an immediate save.
 - **PDF export using browser printing** — `Download PDF` (or `Ctrl/Cmd + P`)
   opens the print dialog against a dedicated print stylesheet that hides the
-  entire interface and outputs a clean A4 page.
+  entire interface and outputs a clean A4 page. This route keeps the text
+  selectable and searchable.
+- **Four one-click export formats** — the **Export resume** row produces a real
+  file directly: **PDF** (multi-page, generated in the browser), **Word**
+  (`.docx`, fully editable, real headings and bullet lists), **SVG** (vector,
+  selectable text) and **PNG** (192 dpi, one file per page). All four measure
+  the same rendered sheet, so they match the preview. See `EXPORTS.md`.
 - **JSON import / export** — the resume can be written to a `.json` file and
   read back later, which also moves a resume between browsers or machines.
 - **Safe user-content rendering** — every value is HTML-escaped before it
@@ -170,7 +176,14 @@ resume-builder/
 │                               paper palette + views, templates, print rules
 ├── js/
 │   ├── sample-data.js          sample resume object used by "Load sample"
-│   └── app.js                  state, rendering, events, autosave, theme, paper view
+│   ├── app.js                  state, rendering, events, autosave, theme, paper view
+│   ├── export-core.js          measures the sheet, paginates, serialises to SVG
+│   ├── export-file.js          filenames + Blob download
+│   ├── export-svg.js           SVG export
+│   ├── export-png.js           PNG export (per page, 192 dpi)
+│   ├── export-pdf.js           PDF writer (no library)
+│   ├── export-docx.js          Word .docx writer (OOXML + minimal ZIP)
+│   └── export-ui.js            the Export resume buttons
 ├── tools/
 │   ├── serve.py                dev server (no-cache, correct MIME types)
 │   ├── build-preview.js        bundles everything into one file (optional)
@@ -186,7 +199,9 @@ resume-builder/
 ├── DOCUMENTATION.md            data model, function reference, extension guide
 ├── DARK-MODE.md                dark mode: how it works, change map
 ├── PAPER-VIEWS.md              paper views: tokens, export guarantee, tests
+├── EXPORTS.md                  the four export formats: how they work, limits
 ├── PACKAGING.md                Full Project ZIP contract
+├── tests/                      Playwright export + regression tests (dev only)
 ├── PROJECT_REPORT.md           aims, design decisions, testing, conclusions
 └── .gitignore
 ```
@@ -240,6 +255,16 @@ assumes a backend exists.
 ---
 
 ## Testing status
+
+`npm test` runs 31 automated tests in real Chromium against a real server. They
+download actual files and inspect the bytes: PNG/PDF magic numbers, PDF page
+counts, SVG XML validity, DOCX OOXML parts, empty-state handling and forced
+failure paths, plus a regression block covering templates, paper views, theme,
+JSON export and the print stylesheet.
+
+The application ships with no dependencies. `package.json` and `tests/` exist
+only to run this suite; `node_modules/` is git-ignored, and opening `index.html`
+requires no install and no build.
 
 Being explicit about what has and has not been checked:
 

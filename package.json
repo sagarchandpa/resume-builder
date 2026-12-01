@@ -1,0 +1,15 @@
+{
+  "name": "resume-builder",
+  "version": "1.9.0",
+  "private": true,
+  "description": "Browser-only resume builder. The app itself has NO dependencies; everything in devDependencies exists only to run the automated tests.",
+  "scripts": {
+    "serve": "python3 tools/serve.py 8000",
+    "build:preview": "node tools/build-preview.js",
+    "test": "playwright test",
+    "test:headed": "playwright test --headed"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.0"
+  }
+}

@@ -10,6 +10,42 @@
 
 ---
 
+## v1.9 — four export formats
+
+Adds one-click **PDF, Word (.docx), SVG and PNG** export alongside the existing
+print-to-PDF path. The exported files are produced in the browser: no server, no
+libraries, no build step.
+
+| File | Status | What changed |
+| --- | --- | --- |
+| `js/export-core.js` | **added** | Measures an offscreen clone of `#resume` into drawing primitives, paginates at safe boundaries, serialises to SVG |
+| `js/export-file.js` | **added** | Filename rules and the Blob download helper |
+| `js/export-svg.js` | **added** | SVG export |
+| `js/export-png.js` | **added** | PNG export, 192 dpi, one file per page |
+| `js/export-pdf.js` | **added** | Minimal PDF 1.4 writer; multi-page |
+| `js/export-docx.js` | **added** | OOXML `.docx` writer with a minimal ZIP implementation |
+| `js/export-ui.js` | **added** | The Export resume controls: progress, success and error reporting |
+| `index.html` | changed | Adds the Export resume row and the seven new script tags |
+| `js/app.js` | changed | Wires the export controller at start-up. Rendering untouched |
+| `css/style.css` | changed | Export row styles; sheet rhythm moved into `--sheet-*` tokens shared by `@media print` and the exporter |
+| `tools/build-preview.js` | changed | Inlines all nine scripts in order instead of two |
+| `package.json`, `playwright.config.js`, `tests/` | **added** | Dev-only automated tests. The app itself still has zero dependencies |
+| `EXPORTS.md` | **added** | Export architecture, guarantees and limitations |
+| `.gitignore` | changed | Ignores `node_modules/`, `package-lock.json` and test output |
+
+Nothing was removed or renamed. The header's `Download PDF` button and the print
+stylesheet behave exactly as before; the print route remains the way to get a
+PDF with selectable text.
+
+### If you are replacing files
+
+Copy the seven `js/export-*.js` files, then `index.html`, `js/app.js`,
+`css/style.css` and `tools/build-preview.js`. Rebuild the single-file preview
+with `node tools/build-preview.js` if you use it. `package.json` and `tests/`
+are optional — they are only needed to run `npm test`.
+
+---
+
 ## v1.8 — plan generator removed from the public project
 
 **No application files changed.** Tooling and documentation only.

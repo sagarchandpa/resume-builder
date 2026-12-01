@@ -1,0 +1,389 @@
+/* ==========================================================================
+   tests/export.spec.js — the four export formats
+   --------------------------------------------------------------------------
+   Every test drives the real button in a real browser and inspects the file
+   that actually landed on disk. Nothing here asserts that "a button exists".
+   ========================================================================== */
+const { test, expect } = require('@playwright/test');
+const {
+  openWithSample, openBlank, exportAs, loadLongResume,
+  isPng, pngSize, isPdf, pdfPageCount, isZip, readZip, isSvg
+} = require('./helpers');
+
+test.describe('export controls', () => {
+  test('all four format buttons are present and labelled', async ({ page }) => {
+    await openBlank(page);
+    const buttons = page.locator('[data-export-format]');
+    await expect(buttons).toHaveCount(4);
+
+    const formats = await page.$$eval('[data-export-format]',
+      els => els.map(e => e.getAttribute('data-export-format')));
+    expect(formats).toEqual(['pdf', 'docx', 'svg', 'png']);
+  });
+
+  test('exports use a meaningful filename', async ({ page }) => {
+    await openWithSample(page);
+    const file = await exportAs(page, 'pdf');
+    expect(file.name).toMatch(/^resume-sagar-chandpa-\d{8}-\d{6}\.pdf$/);
+    expect(file.name).not.toContain(' ');
+    expect(file.name).not.toContain('undefined');
+  });
+});
+
+test.describe('SVG export', () => {
+  test('produces a valid, well-formed SVG', async ({ page }) => {
+    await openWithSample(page);
+    const file = await exportAs(page, 'svg');
+
+    expect(file.name).toMatch(/\.svg$/);
+    expect(file.size).toBeGreaterThan(1000);
+
+    const text = file.buffer.toString('utf8');
+    expect(isSvg(text)).toBe(true);
+
+    /* Parsed by the browser itself: a genuine validity check, not a regex. */
+    const parsed = await page.evaluate((svg) => {
+      const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+      const err = doc.querySelector('parsererror');
+      return {
+        error: err ? err.textContent : null,
+        root: doc.documentElement.tagName,
+        texts: doc.getElementsByTagName('text').length,
+        width: doc.documentElement.getAttribute('width'),
+        height: doc.documentElement.getAttribute('height')
+      };
+    }, text);
+
+    expect(parsed.error).toBeNull();
+    expect(parsed.root).toBe('svg');
+    expect(parsed.texts).toBeGreaterThan(20);                  // real text, not an image
+    expect(parseFloat(parsed.width)).toBe(794);                 // A4 at 96dpi
+  });
+
+  test('preserves the resume content as selectable text', async ({ page }) => {
+    await openWithSample(page);
+    const file = await exportAs(page, 'svg');
+    const text = file.buffer.toString('utf8');
+
+    expect(text).toContain('Sagar Chandpa');
+    expect(text).toContain('Frontend Developer');
+    expect(text).toContain('Nexa Softtech');
+    expect(text).toContain('Rajkot, Gujarat, India');
+    /* Section headings are uppercased by CSS and must survive as text. */
+    expect(text).toMatch(/EXPERIENCE/);
+    expect(text).toMatch(/EDUCATION/);
+  });
+
+  test('reflects the chosen accent colour', async ({ page }) => {
+    await openWithSample(page);
+    await page.evaluate(() => {
+      const input = document.getElementById('accent-input');
+      input.value = '#0f766e';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await page.waitForTimeout(300);
+
+    const file = await exportAs(page, 'svg');
+    const text = file.buffer.toString('utf8').toLowerCase();
+    expect(text).toContain('#0f766e');
+  });
+});
+
+test.describe('PNG export', () => {
+  test('produces a valid high-resolution PNG', async ({ page }) => {
+    await openWithSample(page);
+    const file = await exportAs(page, 'png');
+
+    expect(file.name).toMatch(/\.png$/);
+    expect(isPng(file.buffer)).toBe(true);
+
+    const { width, height } = pngSize(file.buffer);
+    /* 2x of A4-at-96dpi = 1588 x 2246 (192 dpi). */
+    expect(width).toBe(1588);
+    expect(height).toBe(2246);
+    expect(width / height).toBeCloseTo(794 / 1123, 2);
+  });
+
+  test('renders actual content, not a blank page', async ({ page }) => {
+    await openWithSample(page);
+    const file = await exportAs(page, 'png');
+
+    /* Decode in the browser and count non-white pixels: a blank canvas would
+       come back with a single colour. */
+    const stats = await page.evaluate(async (bytes) => {
+      const blob = new Blob([new Uint8Array(bytes)], { type: 'image/png' });
+      const bmp = await createImageBitmap(blob);
+      const canvas = document.createElement('canvas');
+      canvas.width = bmp.width;
+      canvas.height = bmp.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(bmp, 0, 0);
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let nonWhite = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] < 240 || data[i + 1] < 240 || data[i + 2] < 240) nonWhite++;
+      }
+      return { total: data.length / 4, nonWhite, width: bmp.width, height: bmp.height };
+    }, Array.from(file.buffer));
+
+    expect(stats.width).toBe(1588);
+    expect(stats.nonWhite).toBeGreaterThan(20000);              // real ink on the page
+    expect(stats.nonWhite).toBeLessThan(stats.total * 0.6);     // mostly paper, not a solid block
+  });
+});
+
+test.describe('PDF export', () => {
+  test('produces a valid single-page PDF for a one-page resume', async ({ page }) => {
+    await openWithSample(page);
+    const file = await exportAs(page, 'pdf');
+
+    expect(file.name).toMatch(/\.pdf$/);
+    expect(isPdf(file.buffer)).toBe(true);
+    expect(pdfPageCount(file.buffer)).toBe(1);
+    expect(file.size).toBeGreaterThan(10000);
+  });
+
+  test('the xref table points at a real offset', async ({ page }) => {
+    await openWithSample(page);
+    const file = await exportAs(page, 'pdf');
+    const text = file.buffer.toString('latin1');
+
+    const match = /startxref\s+(\d+)/.exec(text);
+    expect(match).not.toBeNull();
+    const offset = parseInt(match[1], 10);
+    expect(text.substr(offset, 4)).toBe('xref');
+    expect(text).toContain('/Type /Catalog');
+    expect(text).toContain('/Type /Page');
+  });
+
+  test('the print path still exists alongside the download', async ({ page }) => {
+    await openWithSample(page);
+    /* The header button is unchanged: it opens the browser print dialog,
+       which is the vector, selectable-text route to a PDF. */
+    await expect(page.locator('#btn-print')).toHaveText('Download PDF');
+    const handler = await page.evaluate(() => {
+      let called = false;
+      const original = window.print;
+      window.print = () => { called = true; };
+      document.getElementById('btn-print').click();
+      window.print = original;
+      return called;
+    });
+    expect(handler).toBe(true);
+  });
+});
+
+test.describe('DOCX export', () => {
+  test('produces a valid OOXML package', async ({ page }) => {
+    await openWithSample(page);
+    const file = await exportAs(page, 'docx');
+
+    expect(file.name).toMatch(/\.docx$/);
+    expect(isZip(file.buffer)).toBe(true);
+
+    const entries = readZip(file.buffer);
+    const required = [
+      '[Content_Types].xml',
+      '_rels/.rels',
+      'word/document.xml',
+      'word/styles.xml',
+      'word/numbering.xml',
+      'word/_rels/document.xml.rels',
+      'docProps/core.xml'
+    ];
+    for (const name of required) {
+      expect(entries, `missing ${name}`).toHaveProperty([name]);
+    }
+
+    /* Every part must be well-formed XML. */
+    const wellFormed = await page.evaluate((parts) => {
+      const bad = [];
+      for (const [name, xml] of Object.entries(parts)) {
+        const doc = new DOMParser().parseFromString(xml, 'application/xml');
+        if (doc.querySelector('parsererror')) bad.push(name);
+      }
+      return bad;
+    }, Object.fromEntries(Object.entries(entries).map(([k, v]) => [k, v.toString('utf8')])));
+
+    expect(wellFormed).toEqual([]);
+  });
+
+  test('content is editable text, not an embedded image', async ({ page }) => {
+    await openWithSample(page);
+    const file = await exportAs(page, 'docx');
+    const entries = readZip(file.buffer);
+    const doc = entries['word/document.xml'].toString('utf8');
+
+    /* Text is present as <w:t> runs. */
+    expect(doc).toContain('Sagar Chandpa');
+    expect(doc).toContain('Frontend Developer');
+    expect(doc).toContain('Nexa Softtech');
+    expect(doc.match(/<w:t[ >]/g).length).toBeGreaterThan(20);
+
+    /* There is no image anywhere in the package. */
+    expect(Object.keys(entries).some(n => /\.(png|jpe?g|emf|wmf)$/i.test(n))).toBe(false);
+    expect(doc).not.toContain('<w:drawing>');
+    expect(doc).not.toContain('<w:pict>');
+  });
+
+  test('preserves structure: headings, items and bullet lists', async ({ page }) => {
+    await openWithSample(page);
+    const file = await exportAs(page, 'docx');
+    const doc = readZip(file.buffer)['word/document.xml'].toString('utf8');
+
+    /* Section headings are real styled paragraphs. */
+    expect(doc).toContain('w:val="SectionHeading"');
+    expect(doc).toContain('EXPERIENCE');
+    expect(doc).toContain('EDUCATION');
+    expect(doc).toContain('SKILLS');
+    expect(doc).toContain('PROJECTS');
+
+    /* Bullets use list numbering rather than literal bullet characters. */
+    expect(doc).toContain('<w:numPr>');
+    expect(doc).toContain('<w:numId w:val="1"/>');
+  });
+});
+
+test.describe('multi-page handling', () => {
+  test('a long resume paginates instead of clipping', async ({ page }) => {
+    await loadLongResume(page, 6);
+
+    const model = await page.evaluate(() => {
+      const m = window.ResumeExport.core.build(document.getElementById('resume'));
+      return { pages: m.pages.length, height: Math.round(m.height) };
+    });
+    expect(model.pages).toBeGreaterThan(1);
+
+    const pdf = await exportAs(page, 'pdf');
+    expect(pdfPageCount(pdf.buffer)).toBe(model.pages);
+
+    /* PNG produces one file per page; the first arrives as a download. */
+    const png = await exportAs(page, 'png');
+    expect(png.name).toMatch(/-page-1\.png$/);
+
+    const svg = await exportAs(page, 'svg');
+    const text = svg.buffer.toString('utf8');
+    expect(isSvg(text)).toBe(true);
+    /* Stacked pages: total height is a multiple of one A4 page. */
+    const height = parseFloat(/height="([\d.]+)"/.exec(text)[1]);
+    expect(Math.round(height / 1123)).toBe(model.pages);
+  });
+
+  test('no text line is cut in half at a page boundary', async ({ page }) => {
+    await loadLongResume(page, 6);
+
+    const check = await page.evaluate(() => {
+      const m = window.ResumeExport.core.build(document.getElementById('resume'));
+      const pageBox = m.pageHeight;
+      const straddling = [];
+      m.primitives.forEach(p => {
+        if (p.type !== 'text') return;
+        /* Use the real line box the exporter records, not a guess. */
+        const top = typeof p.lineTop === 'number' ? p.lineTop : p.y - p.spec.size;
+        const bottom = top + (p.lineHeight || p.spec.size);
+        /* A line that starts on one page and ends on the next would be a bug. */
+        for (let i = 1; i < m.pages.length; i++) {
+          const boundary = m.pages[i].offsetY;
+          if (top < boundary - 0.5 && bottom > boundary + 0.5) straddling.push(p.text);
+        }
+      });
+      return { straddling: straddling.slice(0, 5), pageHeight: pageBox };
+    });
+
+    expect(check.straddling).toEqual([]);
+  });
+});
+
+test.describe('empty and invalid data', () => {
+  test('exporting an empty resume reports a clear error', async ({ page }) => {
+    await openBlank(page);
+
+    await page.click('[data-export-format="pdf"]');
+    await page.waitForTimeout(1200);
+
+    const status = await page.textContent('#export-status');
+    expect(status).toBeTruthy();
+    expect(status.toLowerCase()).toContain('failed');
+    expect(status.toLowerCase()).toMatch(/empty|nothing/);
+
+    /* The buttons must come back — a failure cannot leave the UI stuck. */
+    await expect(page.locator('[data-export-format="pdf"]')).toBeEnabled();
+  });
+
+  test('every format refuses an empty resume consistently', async ({ page }) => {
+    await openBlank(page);
+
+    for (const format of ['pdf', 'svg', 'png', 'docx']) {
+      /* No download event should fire at all. */
+      let downloaded = false;
+      page.once('download', () => { downloaded = true; });
+
+      await page.click(`[data-export-format="${format}"]`);
+      await page.waitForTimeout(900);
+
+      const status = await page.textContent('#export-status');
+      expect(status, format + ' should report an error').toMatch(/failed/i);
+      expect(status, format + ' should say why').toMatch(/empty|nothing/i);
+      expect(downloaded, format + ' must not download a blank file').toBe(false);
+
+      await expect(page.locator(`[data-export-format="${format}"]`)).toBeEnabled();
+    }
+  });
+
+  test('corrupt local storage does not break exporting', async ({ page }) => {
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.evaluate(() => {
+      localStorage.setItem('resume-builder:data:v1', '{not valid json');
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.click('#btn-sample');
+    await page.waitForTimeout(400);
+
+    const file = await exportAs(page, 'svg');
+    expect(isSvg(file.buffer.toString('utf8'))).toBe(true);
+  });
+});
+
+test.describe('error handling', () => {
+  test('a failing format surfaces the reason and re-enables the buttons', async ({ page }) => {
+    await openWithSample(page);
+
+    /* Force the PDF writer to throw, exactly as a real encoder failure would. */
+    await page.evaluate(() => {
+      window.ResumeExport.pdf.download = () => {
+        throw new Error('simulated encoder failure');
+      };
+    });
+
+    await page.click('[data-export-format="pdf"]');
+    await page.waitForTimeout(800);
+
+    const status = await page.textContent('#export-status');
+    expect(status).toContain('failed');
+    expect(status).toContain('simulated encoder failure');
+
+    await expect(page.locator('[data-export-format="pdf"]')).toBeEnabled();
+    await expect(page.locator('[data-export-format="svg"]')).toBeEnabled();
+
+    /* A rejected promise must be handled the same way as a thrown error. */
+    await page.evaluate(() => {
+      window.ResumeExport.svg.download = () => Promise.reject(new Error('async boom'));
+    });
+    await page.click('[data-export-format="svg"]');
+    await page.waitForTimeout(800);
+    const status2 = await page.textContent('#export-status');
+    expect(status2).toContain('async boom');
+  });
+
+  test('export produces no uncaught page errors', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', e => errors.push(String(e)));
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+
+    await openWithSample(page);
+    await exportAs(page, 'svg');
+    await exportAs(page, 'docx');
+
+    expect(errors).toEqual([]);
+  });
+});

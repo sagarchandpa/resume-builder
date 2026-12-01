@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Resume Builder">
+  <!-- Favicon mark. Same geometry and colours as the header .brand-logo:
+       white document sheet, folded top-right corner, three text lines, on the
+       brand blue gradient. Self-contained (no CSS, no external references) so
+       it renders in a browser tab. -->
+  <defs>
+    <linearGradient id="brand" x1="0" y1="0" x2="0.55" y2="1">
+      <stop offset="0" stop-color="#2f6df6" />
+      <stop offset="1" stop-color="#1d4ed8" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#brand)" />
+  <g transform="translate(7 8) scale(2)">
+    <path fill="#ffffff"
+          d="M7 2.5h7.1a2 2 0 0 1 1.42.59l4.39 4.4A2 2 0 0 1 20.5 8.9V19a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 19V5A2.5 2.5 0 0 1 7 2.5Z" />
+    <path fill="#c7d8ff"
+          d="M14.1 2.5v3.9a2 2 0 0 0 2 2h3.9a2 2 0 0 0-.55-1.41l-3.94-3.94a2 2 0 0 0-1.41-.55Z" />
+    <g fill="#1d4ed8" fill-opacity="0.92">
+      <rect x="8" y="11.1" width="8.4" height="1.5" rx="0.75" />
+      <rect x="8" y="14.4" width="8.4" height="1.5" rx="0.75" />
+      <rect x="8" y="17.7" width="5.2" height="1.5" rx="0.75" />
+    </g>
+  </g>
+</svg>

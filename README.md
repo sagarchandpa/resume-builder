@@ -21,10 +21,6 @@ Reset is deliberately the quietest control and still asks for confirmation.
 Below 1020px the settings and actions wrap onto their own rows, and below 560px
 `Download PDF` becomes a full-width button so nothing is clipped.
 
-Dark mode with the night paper (selected automatically on a dark system):
-
-![Dark mode with the night paper](docs/screenshot-paper-night.png)
-
 ---
 
 ## Features

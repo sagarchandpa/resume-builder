@@ -202,6 +202,7 @@ resume-builder/
 ├── PAPER-VIEWS.md              paper views: tokens, export guarantee, tests
 ├── EXPORTS.md                  the four export formats: how they work, limits
 ├── PACKAGING.md                Full Project ZIP contract
+├── LICENSE                     MIT License
 ├── tests/                      Playwright export + regression tests (dev only)
 ├── PROJECT_REPORT.md           aims, design decisions, testing, conclusions
 └── .gitignore
@@ -332,6 +333,15 @@ custom properties, `color-mix()` (night view accent), `Blob` /
 `URL.createObjectURL` and `localStorage` — all widely supported. No polyfills
 required. Browsers older than 2023 may render the night view's accent at lower
 contrast, because `color-mix()` is used to lighten it.
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE) — Copyright (c) 2026 Sagar Chandpa.
+You may use, modify and redistribute this project, including commercially,
+provided the copyright notice and licence text are kept with it. The software
+is provided as is, without warranty of any kind.
 
 ---
 

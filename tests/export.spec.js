@@ -66,8 +66,8 @@ test.describe('SVG export', () => {
     const text = file.buffer.toString('utf8');
 
     expect(text).toContain('Sagar Chandpa');
-    expect(text).toContain('Frontend Developer');
-    expect(text).toContain('Nexa Softtech');
+    expect(text).toContain('Web Designer / Front-End Developer');
+    expect(text).toContain('B.Tech in Computer Engineering');
     expect(text).toContain('Rajkot, Gujarat, India');
     /* Section headings are uppercased by CSS and must survive as text. */
     expect(text).toMatch(/EXPERIENCE/);
@@ -216,8 +216,8 @@ test.describe('DOCX export', () => {
 
     /* Text is present as <w:t> runs. */
     expect(doc).toContain('Sagar Chandpa');
-    expect(doc).toContain('Frontend Developer');
-    expect(doc).toContain('Nexa Softtech');
+    expect(doc).toContain('Web Designer / Front-End Developer');
+    expect(doc).toContain('B.Tech in Computer Engineering');
     expect(doc.match(/<w:t[ >]/g).length).toBeGreaterThan(20);
 
     /* There is no image anywhere in the package. */

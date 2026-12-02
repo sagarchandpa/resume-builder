@@ -53,8 +53,10 @@ Two behaviour hooks matter:
   `state.experience`.
 
 ### `js/sample-data.js`
-Exports `window.SAMPLE_RESUME`: a realistic, complete resume object. Data only,
-no logic. Loaded before `app.js`, so `app.js` can read it.
+Exports `window.SAMPLE_RESUME`: a realistic resume object. Data only, no logic.
+Loaded before `app.js`, so `app.js` can read it. It holds only confirmed
+information, so some fields are intentionally empty — `company`, `school`,
+`phone` and `website` — and the renderer skips them rather than printing blanks.
 
 ### `js/app.js`
 An IIFE (`(function(){ 'use strict'; … })()`) so nothing leaks to global scope
@@ -81,6 +83,26 @@ Ten numbered sections. Key ones:
   forces white backgrounds so printing from dark mode still yields a normal
   white resume.
 
+### `js/export-*.js`
+
+The export pipeline is split into seven small modules. Each has one job, and none
+of them reads `state` except the DOCX writer:
+
+| File | Responsibility |
+| --- | --- |
+| `export-core.js` | Measures an offscreen clone of `#resume` into drawing primitives (`text`, `rect`, `line`, `circle`), paginates them at safe boundaries, serialises to SVG. The only geometry source. |
+| `export-file.js` | Filename rules (`resume-name-YYYYMMDD-HHmmss.ext`) and the Blob download helper. |
+| `export-svg.js` | SVG download — vector `<text>`, selectable. |
+| `export-png.js` | Rasterises each page at 2× (192 dpi), one file per page. |
+| `export-pdf.js` | Minimal PDF 1.4 writer; embeds each rasterised page as a JPEG. |
+| `export-docx.js` | OOXML `.docx` writer plus a minimal ZIP implementation (CRC-32, stored entries). Re-authors `state` rather than measuring. |
+| `export-ui.js` | Wires the four buttons; owns progress, success and error reporting. |
+
+They load in that order, **before** `app.js`, and hang off a single global:
+`window.ResumeExport` (`{ file, core, svg, png, pdf, docx, ui }`). `app.js` only
+calls `ResumeExport.ui.init()` at start-up; it does not know how any format is
+built.
+
 ### `tools/package-project.py`
 Builds the distributable Full Project ZIP. Standard library only, so it runs
 under the same Python that unpacks the archive on Windows. It walks the project,
@@ -89,9 +111,15 @@ previous package), then re-opens the finished archive to assert the contract.
 See [`PACKAGING.md`](PACKAGING.md).
 
 ### `tools/build-preview.js`
-Optional Node script. Inlines `css/style.css`, `js/sample-data.js` and
-`js/app.js` into `dist/resume-builder.html`, producing one self-contained file.
-It fails loudly if an external reference remains.
+Optional Node script. Inlines `css/style.css` and all nine scripts (in load
+order: `sample-data`, the seven `export-*` modules, then `app`) into
+`dist/resume-builder.html`, producing one self-contained file. The script list is
+explicit, so a renamed or missing file fails the build instead of silently
+producing a preview with dead export buttons. It also fails loudly if any
+external reference remains.
+
+Rebuild with `node tools/build-preview.js` after changing any script — `dist/` is
+generated and git-ignored.
 
 ---
 
@@ -262,6 +290,37 @@ value as text, never `javascript:` — a deliberately simple allow-list.
 Preview scale is only visual: `transform: scale()` is applied in narrow
 viewports and is explicitly removed for print (`transform: none !important`).
 
+### 7b. Programmatic export (the Export resume row)
+
+As of v1.9 there are **two** routes to a PDF, and it matters which you use:
+
+| Route | Button | Text layer | Speed | Use when |
+| --- | --- | --- | --- | --- |
+| Browser print | `Download PDF` (top bar) | **Vector, selectable** | Instant | ATS parsers, copy/paste, accessibility, smallest file |
+| Programmatic | `PDF` (export row) | Raster image | ~1–2 s | You want a file to land in the downloads folder with no dialog |
+
+The other three formats are programmatic only.
+
+**How the geometry works.** `export-core.js` clones `#resume` into a container at
+`left:-100000px`, forces A4 width (794px), strips the screen-only paper-view class
+(`view-warm` / `view-sepia` / `view-night`), and applies `.sheet-export`, which
+sets the same `--sheet-*` spacing tokens that `@media print` uses. It then walks
+the clone and records positions, so the export cannot depend on the user's theme,
+zoom or paper view.
+
+Two consequences worth knowing:
+
+- **Spacing lives in tokens.** `--sheet-pad`, `--sheet-header-gap`,
+  `--sheet-section-gap`, `--sheet-item-gap` and `--sheet-bullet-gap` are declared
+  once per context: the screen uses the CSS fallbacks, `@media print` and
+  `.resume.sheet-export` each assign the printed values. Change print spacing in
+  one place and the exports follow.
+- **Pagination cuts only at safe boundaries** — the edge of a leaf block, in the
+  gap between blocks, never through a text line's vertical extent. So a page break
+  cannot slice glyphs or orphan a heading. Content is capped at 20 pages.
+
+`EXPORTS.md` covers the per-format guarantees and limitations in full.
+
 ---
 
 ## 8. Extending the app
@@ -333,6 +392,49 @@ next to the component.
 ### 8.5 Replace sample data
 Edit `js/sample-data.js`. Keep the keys identical to §3.
 
+### 8.6 Add an export format
+
+The pipeline is deliberately split so a fifth format is a new file, not an edit
+to four others.
+
+1. **Add a module** — `js/export-<fmt>.js`, following the shape of
+   `export-svg.js`. Read geometry from `api.core.build(resumeEl)` and hand bytes
+   to `api.file.download(blob, name)`; do not re-implement measurement or file
+   naming.
+2. **Register it** in `js/export-ui.js` under both `LABELS` and `RUNNERS`:
+   ```js
+   var RUNNERS = {
+     /* … */
+     txt: function (ctx) { return api.txt.download(ctx.resume, ctx.options); }
+   };
+   ```
+   A runner may return a value or a Promise; the controller awaits either and
+   routes failures to the single error path.
+3. **Add the button** in `index.html` next to the others:
+   `<button type="button" class="btn ghost small" data-export-format="txt">TXT</button>`
+   The controller wires every `[data-export-format]` element automatically.
+4. **Add the `<script>` tag** in `index.html` *before* `app.js`, and add the same
+   path to `SCRIPTS` in `tools/build-preview.js`, or the single-file build will
+   fail loudly.
+5. **Test it** in `tests/export.spec.js` — assert on the actual downloaded bytes
+   (magic number, size, required content), not just that a download fired.
+
+**Do not** add measurement logic to a format module. If a new format needs
+geometry the core does not record (a new primitive type, say), extend
+`export-core.js` once so every format benefits and they all stay in agreement.
+
+### 8.7 Change the printed spacing
+
+Screen spacing is the CSS fallback; printed spacing is a token set. Adjust print
+padding, section gaps and bullet rhythm in exactly two places, and the exports
+follow automatically:
+
+- `@media print` — the `.resume` block in `css/style.css` §10.
+- `.resume.sheet-export` — the exporter's clone, in the same file.
+
+Keep the two identical. `PAPER-VIEWS.md` explains why the paper-view tokens are
+reset for print but not for these.
+
 ---
 
 ## 9. Testing checklist
@@ -358,14 +460,36 @@ Manual checks that cover the whole surface:
 - [ ] Each paper view changes the sheet colour but not the layout.
 - [ ] Exporting from warm / sepia / night yields the same white PDF as from white.
 - [ ] The paper view survives a reload and is absent from exported JSON.
+- [ ] The favicon loads in the tab and DevTools shows no `/favicon.ico` 404.
+- [ ] Load sample: the Location field reads `Rajkot, Gujarat, India`; an empty
+      field shows the placeholder `Rajkot, Gujarat`.
+- [ ] Each of the four export buttons downloads a file with a timestamped name.
+- [ ] Open the `.docx` in Word or LibreOffice — text is editable, headings and
+      bullets are real, nothing is an image.
+- [ ] Open the `.svg` in a browser — zoom in; text stays crisp.
+- [ ] Open the `.png` — it matches the preview at 2× resolution.
+- [ ] A deliberately long resume produces a multi-page PDF and one PNG per page,
+      with no line cut in half at a page boundary.
+- [ ] Exporting an empty resume reports a clear error and downloads nothing.
 
 ---
 
 ## 10. Known limitations / future work
 
-- Page breaks are browser-decided. Very long resumes may split mid-entry; the
-  `break-inside: avoid` rule helps but is not a full paginator. A library-based
-  PDF exporter would give exact control.
+- **The programmatic PDF has a raster text layer**, so its text is not
+  selectable or searchable. The top-bar `Download PDF` (browser print) remains
+  the vector route — see §7b. True vector text in the one-click PDF would need a
+  font-embedding PDF writer and is the main outstanding improvement.
+- The programmatic exports have their own paginator (§7b), but **browser print
+  still paginates itself**. A very long resume may therefore break at a
+  different line on paper than in the downloaded PDF; both avoid splitting
+  entries, but they are not byte-identical.
+- PDF and PNG files are large by nature (~400 KB per page at 192 dpi). The SVG is
+  ~10 KB for the same resume.
+- PNG resolution is fixed at 2×; make it configurable before relying on it for
+  commercial print.
+- Fonts are not embedded in SVG or PNG, so a machine lacking the platform font
+  stack will substitute them.
 - No drag-and-drop reordering — items are ordered as added.
 - `localStorage` is per browser; there is no cloud sync or account.
 - No photo support or two-column sidebar template yet.

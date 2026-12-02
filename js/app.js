@@ -419,17 +419,17 @@
       fields: function (item) {
         return (
           '<div class="repeat-row">' +
-            field('Job title', 'role', item.role, 'Frontend Developer') +
-            field('Company', 'company', item.company, 'Nexa Softtech') +
+            field('Job title', 'role', item.role, 'Web Designer / Front-End Developer') +
+            field('Company', 'company', item.company, 'Company name') +
           '</div>' +
           '<div class="repeat-row three">' +
-            field('Location', 'location', item.location, 'Ahmedabad') +
-            field('Start', 'start', item.start, 'Jul 2024') +
+            field('Location', 'location', item.location, 'Rajkot, Gujarat, India') +
+            field('Start', 'start', item.start, 'Aug 2022') +
             field('End', 'end', item.end, 'Present') +
           '</div>' +
           '<label class="field">' +
             '<span>Highlights — one per line</span>' +
-            '<textarea rows="4" data-index-field="summary" placeholder="Built the customer dashboard used by 12,000 users">' +
+            '<textarea rows="4" data-index-field="summary" placeholder="What you built or improved in this role">' +
               esc(item.summary) +
             '</textarea>' +
           '</label>'
@@ -449,15 +449,15 @@
       fields: function (item) {
         return (
           '<div class="repeat-row">' +
-            field('Degree', 'degree', item.degree, 'B.E. Computer Engineering') +
-            field('School', 'school', item.school, 'GTU') +
+            field('Degree', 'degree', item.degree, 'B.Tech in Computer Engineering') +
+            field('School', 'school', item.school, 'Institution name') +
           '</div>' +
           '<div class="repeat-row three">' +
-            field('Location', 'location', item.location, 'Gujarat') +
-            field('Start', 'start', item.start, '2020') +
-            field('End', 'end', item.end, '2024') +
+            field('Location', 'location', item.location, 'Gujarat, India') +
+            field('Start', 'start', item.start, '2019') +
+            field('End', 'end', item.end, '2023') +
           '</div>' +
-          field('Details (optional)', 'details', item.details, 'CGPA 8.4 / 10')
+          field('Details (optional)', 'details', item.details, 'Grade or final-year project')
         );
       }
     },

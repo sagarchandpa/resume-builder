@@ -12,7 +12,7 @@ test.describe('editor', () => {
   test('loads the sample resume into the preview', async ({ page }) => {
     await openWithSample(page);
     await expect(page.locator('#resume .res-name')).toHaveText('Sagar Chandpa');
-    await expect(page.locator('#resume .res-role')).toHaveText('Frontend Developer');
+    await expect(page.locator('#resume .res-role')).toHaveText('Web Designer / Front-End Developer');
   });
 
   test('typing in a field updates the preview', async ({ page }) => {

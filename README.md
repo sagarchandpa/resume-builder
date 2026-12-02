@@ -4,7 +4,9 @@ A resume builder that runs entirely in the browser. You fill in a form on the
 left and a print-ready A4 resume updates live on the right. No backend, no build
 step, no runtime dependencies — plain **HTML, CSS and vanilla JavaScript**.
 
-![Resume Builder — form and live preview](docs/screenshot.png)
+![Resume Builder — dark mode with the night paper](docs/screenshot-dark.png)
+
+![Resume Builder — light mode, form and live preview](docs/screenshot.png)
 
 The header groups the product identity, document settings and application
 actions into three distinct areas:
@@ -52,7 +54,9 @@ Dark mode with the night paper (selected automatically on a dark system):
   file directly: **PDF** (multi-page, generated in the browser), **Word**
   (`.docx`, fully editable, real headings and bullet lists), **SVG** (vector,
   selectable text) and **PNG** (192 dpi, one file per page). All four measure
-  the same rendered sheet, so they match the preview. See `EXPORTS.md`.
+  the same rendered sheet, so they match the preview. See `EXPORTS.md` for the
+  formats and limits, and `DOCUMENTATION.md` §7b–8.6 for the internals and how to
+  add a fifth format.
 - **JSON import / export** — the resume can be written to a `.json` file and
   read back later, which also moves a resume between browsers or machines.
 - **Safe user-content rendering** — every value is HTML-escaped before it
@@ -196,7 +200,8 @@ resume-builder/
 ├── README.md                   this file
 ├── CHANGELOG.md                release history and what to replace
 ├── UPDATE-CHANGELOG.md         generated per ZIP: added / modified / removed
-├── DOCUMENTATION.md            data model, function reference, extension guide
+├── DOCUMENTATION.md            data model, function reference, export pipeline,
+│                               extension guide (+ how to add a format)
 ├── DARK-MODE.md                dark mode: how it works, change map
 ├── PAPER-VIEWS.md              paper views: tokens, export guarantee, tests
 ├── EXPORTS.md                  the four export formats: how they work, limits
@@ -344,5 +349,3 @@ contrast, because `color-mix()` is used to lighten it.
 - Optional photo and two-column sidebar layout.
 - Share-by-link using URL-encoded data (no server needed for small resumes).
 - Server-side storage and accounts — a separate project, not part of this build.
-- Print stylesheet presets (compact / relaxed) for one-click density changes.
-- Resume completeness meter that flags empty sections before export.

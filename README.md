@@ -344,3 +344,5 @@ contrast, because `color-mix()` is used to lighten it.
 - Optional photo and two-column sidebar layout.
 - Share-by-link using URL-encoded data (no server needed for small resumes).
 - Server-side storage and accounts — a separate project, not part of this build.
+- Print stylesheet presets (compact / relaxed) for one-click density changes.
+- Resume completeness meter that flags empty sections before export.

@@ -17,9 +17,9 @@ the existing dropdown, with the resume data untouched by the choice.
 
 | File | Status | What changed |
 | --- | --- | --- |
-| `css/style.css` | changed | Two new template blocks in §7 — `.template-minimal` (no rules or borders, letterspaced small-caps labels, generous whitespace, ink-only) and `.template-creative` (full-width accent header band with reversed text, oversized name, accent rule down each section, three-column skills) — plus a `.template-gallery` / `.tpl-chip` / `.tpl-thumb` block that draws the miniatures in pure CSS |
-| `index.html` | changed | Template gallery markup above the sheet (five `[data-template-pick]` buttons with CSS-drawn thumbnails); `<option>` labels renamed to **Modern Professional**, **Minimal / Clean**, **Traditional / Corporate**, **Creative / Designer**, **Compact (dense)** |
-| `js/app.js` | changed | Caches the gallery buttons, adds `syncTemplateChips()` to mirror `state.template` onto `aria-pressed`, and a click handler that sets the template and updates the `<select>` so both controls agree |
+| `css/style.css` | changed | Two new template blocks in §7 — `.template-minimal` (no rules or borders, letterspaced small-caps labels, generous whitespace, ink-only) and `.template-creative` (full-width accent header band with reversed text, oversized name, accent rule down each section, three-column skills) — plus a `.template-picker` section that draws one miniature per layout in pure CSS: a titled panel with a responsive card grid and a scrolled row below 1400px |
+| `index.html` | changed | Template picker above the sheet: a titled section holding five `[data-template-pick]` cards with CSS-drawn page miniatures and a live "current template" label; `<option>` labels renamed to **Modern Professional**, **Minimal / Clean**, **Traditional / Corporate**, **Creative / Designer**, **Compact (dense)** |
+| `js/app.js` | changed | Caches the picker cards and the current-template label, adds `syncTemplateChips()` to mirror `state.template` onto `aria-pressed` and the header label, and a click handler that sets the template and updates the `<select>` so all three stay in step |
 | `tests/regression.spec.js` | changed | Template-switch test now covers all five; adds a content-preservation test across every template and a gallery-drives-the-select test |
 | `README.md` | changed | Template feature bullet rewritten for five layouts, gallery mentioned, "add a template" steps extended, testing status corrected |
 | `CHANGELOG.md` | changed | This section |

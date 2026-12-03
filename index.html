@@ -266,30 +266,36 @@
         <span class="preview-note">Print settings: A4 · Margins “None” · Background graphics ON</span>
       </div>
 
-      <!-- Template gallery: CSS-drawn miniatures, no image files. Each button
-           sets state.template and keeps #template-select in sync. -->
-      <div class="template-gallery" role="group" aria-label="Resume template">
-        <button type="button" class="tpl-chip" data-template-pick="modern" aria-pressed="false">
-          <span class="tpl-thumb tpl-thumb-modern" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span class="tpl-name">Modern Professional</span>
-        </button>
-        <button type="button" class="tpl-chip" data-template-pick="minimal" aria-pressed="false">
-          <span class="tpl-thumb tpl-thumb-minimal" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span class="tpl-name">Minimal / Clean</span>
-        </button>
-        <button type="button" class="tpl-chip" data-template-pick="classic" aria-pressed="false">
-          <span class="tpl-thumb tpl-thumb-classic" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span class="tpl-name">Traditional / Corporate</span>
-        </button>
-        <button type="button" class="tpl-chip" data-template-pick="creative" aria-pressed="false">
-          <span class="tpl-thumb tpl-thumb-creative" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span class="tpl-name">Creative / Designer</span>
-        </button>
-        <button type="button" class="tpl-chip" data-template-pick="compact" aria-pressed="false">
-          <span class="tpl-thumb tpl-thumb-compact" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span class="tpl-name">Compact (dense)</span>
-        </button>
-      </div>
+      <!-- Template picker: CSS-drawn miniatures, no image files. Each card sets
+           state.template and keeps #template-select in sync. -->
+      <section class="template-picker" aria-labelledby="template-picker-label">
+        <div class="tp-head">
+          <span class="tp-title" id="template-picker-label">Template</span>
+          <span class="tp-current" id="template-current">Traditional / Corporate</span>
+        </div>
+        <div class="template-gallery" role="group" aria-labelledby="template-picker-label">
+          <button type="button" class="tpl-chip" data-template-pick="modern" aria-pressed="false">
+            <span class="tpl-thumb tpl-thumb-modern" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="tpl-name">Modern Professional</span>
+          </button>
+          <button type="button" class="tpl-chip" data-template-pick="minimal" aria-pressed="false">
+            <span class="tpl-thumb tpl-thumb-minimal" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="tpl-name">Minimal / Clean</span>
+          </button>
+          <button type="button" class="tpl-chip" data-template-pick="classic" aria-pressed="false">
+            <span class="tpl-thumb tpl-thumb-classic" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="tpl-name">Traditional / Corporate</span>
+          </button>
+          <button type="button" class="tpl-chip" data-template-pick="creative" aria-pressed="false">
+            <span class="tpl-thumb tpl-thumb-creative" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="tpl-name">Creative / Designer</span>
+          </button>
+          <button type="button" class="tpl-chip" data-template-pick="compact" aria-pressed="false">
+            <span class="tpl-thumb tpl-thumb-compact" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="tpl-name">Compact (dense)</span>
+          </button>
+        </div>
+      </section>
 
       <div class="paper-wrap">
         <article id="resume" class="resume template-classic"><!-- rendered by js/app.js --></article>

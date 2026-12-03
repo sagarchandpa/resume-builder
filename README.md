@@ -30,7 +30,7 @@ Below 1020px the settings and actions wrap onto their own rows, and below 560px
 - **Live resume preview** — every keystroke re-renders the A4 sheet instantly.
   There is no "generate" step.
 - **Five templates, switchable any time without losing content.** Pick one from
-  the dropdown or click its thumbnail in the gallery above the sheet:
+  the dropdown or click its card in the template picker above the sheet:
   **Modern Professional** (accent rule under the header, accent section titles,
   two-column skills), **Minimal / Clean** (no rules or borders, letterspaced
   labels, generous whitespace), **Traditional / Corporate** (centred serif,
@@ -318,7 +318,7 @@ use `state.personal.github` in `renderResume()`.
 
 **Add a template** — duplicate a `.template-*` block in `style.css` under a new
 name, then add an `<option>` to `#template-select` and a matching
-`data-template-pick` button to `.template-gallery`. Both controls write the same
+`data-template-pick` card to `.template-gallery` inside the template picker. Both controls write the same
 `state.template` value, so nothing else needs wiring. Keep the layout single-flow
 (no side-by-side body sections): the paginator only breaks pages in vertical gaps
 between blocks.

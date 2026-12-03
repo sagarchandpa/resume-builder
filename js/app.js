@@ -33,6 +33,7 @@
     templateChips: Array.prototype.slice.call(
       document.querySelectorAll('[data-template-pick]')
     ),
+    templateCurrent: document.getElementById('template-current'),
     accentInput: document.getElementById('accent-input'),
     saveStatus: document.getElementById('save-status'),
     saveDot: document.getElementById('save-dot'),
@@ -619,6 +620,13 @@
     els.templateChips.forEach(function (chip) {
       const on = chip.dataset.templatePick === (state.template || 'classic');
       chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+
+      /* The visible name lives on the chip, so it never has to be duplicated
+         in a map that could drift out of step with the markup. */
+      if (on && els.templateCurrent) {
+        const name = chip.querySelector('.tpl-name');
+        if (name) els.templateCurrent.textContent = name.textContent.trim();
+      }
     });
   }
 

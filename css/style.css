@@ -424,7 +424,7 @@ kbd {
   display: inline-flex;
   padding: 2px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
 }
 
@@ -756,6 +756,106 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 .preview-toolbar > span:first-child { font-weight: 600; color: var(--ink-soft); }
 .preview-note { font-size: 11px; }
 
+/* ---------- Template gallery ----------
+   Small CSS-drawn miniature of each layout, so the choice is visual without
+   shipping any image files. The thumbnails are decorative: the accessible name
+   comes from the .tpl-name text under each one. */
+.template-gallery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 4px 10px;
+}
+
+.tpl-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 92px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink-faint);
+  font-size: 10px;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s, box-shadow .15s;
+}
+.tpl-chip:hover { border-color: var(--ink-faint); }
+.tpl-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--ink);
+}
+.tpl-name { display: block; }
+
+/* The miniature: a white page with a few grey bars standing in for text. */
+.tpl-thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 794 / 1123;
+  padding: 5px 5px 0;
+  border-radius: 3px;
+  background: #ffffff;
+  border: 1px solid #e2e7ef;
+  overflow: hidden;
+}
+.tpl-thumb i {
+  display: block;
+  height: 3px;
+  margin-bottom: 4px;
+  border-radius: 1px;
+  background: #c9d1e0;
+}
+.tpl-thumb i:first-child { background: #8f9cb3; }
+/* Body text: repeated bars so the page reads as filled, not just a header. */
+.tpl-thumb i::after {
+  content: "";
+  display: block;
+  margin-top: 4px;
+  height: 22px;
+  border-radius: 1px;
+  background: repeating-linear-gradient(
+    #dde3ec 0 3px,
+    transparent 3px 8px
+  );
+}
+
+/* modern — accent rule under a left-aligned header */
+.tpl-thumb-modern i:first-child { width: 62%; height: 6px; background: #2563eb; }
+.tpl-thumb-modern i:nth-child(2) { width: 90%; }
+.tpl-thumb-modern i:nth-child(3) { width: 74%; }
+
+/* minimal — no rules, short label bars */
+.tpl-thumb-minimal i:first-child { width: 44%; background: #9aa5b6; }
+.tpl-thumb-minimal i:nth-child(2) { width: 82%; }
+.tpl-thumb-minimal i:nth-child(3) { width: 66%; }
+
+/* classic — centred header */
+.tpl-thumb-classic i:first-child { width: 58%; margin-inline: auto; height: 6px; background: #8f9cb3; }
+.tpl-thumb-classic i:nth-child(2) { width: 84%; margin-inline: auto; }
+.tpl-thumb-classic i:nth-child(3) { width: 70%; margin-inline: auto; }
+
+/* creative — filled accent band at the top */
+.tpl-thumb-creative { padding-top: 0; }
+.tpl-thumb-creative i:first-child {
+  width: calc(100% + 10px);
+  height: 16px;
+  margin: 0 -5px 4px;
+  border-radius: 0;
+  background: #2563eb;
+}
+.tpl-thumb-creative i:nth-child(2) { width: 72%; }
+.tpl-thumb-creative i:nth-child(3) { width: 88%; }
+
+/* compact — dense, many thin lines */
+.tpl-thumb-compact i { height: 2px; margin-bottom: 2px; }
+.tpl-thumb-compact i:first-child { width: 50%; height: 4px; background: #2563eb; }
+.tpl-thumb-compact i:nth-child(2) { width: 92%; }
+.tpl-thumb-compact i:nth-child(3) { width: 86%; }
+
 .paper-wrap {
   overflow: auto;
   padding: 4px 4px 24px;
@@ -1046,6 +1146,118 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 .template-compact .res-bullets,
 .template-compact .res-para { font-size: 12px; }
 .template-compact .res-bullets { margin-top: 3px; }
+
+/* Minimal — no rules or borders, generous whitespace, letterspaced labels.
+   Colour is carried by ink weight alone; the accent is deliberately unused
+   in the body so the sheet reads as one quiet column of text. */
+.resume.template-minimal {
+  padding: 64px 66px;
+  font-size: 13.5px;
+  line-height: 1.62;
+}
+.template-minimal .res-header { padding-bottom: 4px; }
+.template-minimal .res-name {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -.005em;
+}
+.template-minimal .res-role {
+  margin-top: 3px;
+  color: var(--paper-ink-mid);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.template-minimal .res-contact {
+  margin-top: 12px;
+  color: var(--paper-ink-faint);
+  font-size: 11.8px;
+}
+.template-minimal .res-section { margin-top: 30px; }
+.template-minimal .res-section-title {
+  margin-bottom: 11px;
+  padding-bottom: 0;
+  border-bottom: none;
+  color: var(--paper-ink-faint);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+}
+.template-minimal .res-item { margin-bottom: 19px; }
+.template-minimal .res-item-title { font-weight: 600; font-size: 13.8px; }
+.template-minimal .res-item-meta { color: var(--paper-ink-faint); font-weight: 400; }
+.template-minimal .res-bullets { margin-top: 5px; padding-left: 15px; }
+.template-minimal .res-bullets li { margin-bottom: 2px; }
+.template-minimal .res-skill-row { line-height: 1.7; }
+.template-minimal .res-skill-row b { font-weight: 600; }
+
+/* Creative — full-bleed accent header band with reversed text, oversized name
+   and an accent rule down the left of every section. The band is a normal block
+   so it never straddles a page boundary during pagination. */
+.resume.template-creative {
+  padding-top: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.template-creative .res-header {
+  margin: 0 -52px 24px;
+  padding: 38px 52px 26px;
+  background: var(--paper-accent);
+  color: #ffffff;
+  border-bottom: none;
+}
+.template-creative .res-name {
+  font-size: 38px;
+  font-weight: 750;
+  letter-spacing: -.02em;
+  line-height: 1.04;
+  color: #ffffff;
+}
+.template-creative .res-role {
+  margin-top: 6px;
+  color: #ffffff;
+  opacity: .92;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.template-creative .res-contact {
+  margin-top: 14px;
+  color: #ffffff;
+  opacity: .88;
+  font-size: 11.6px;
+}
+.template-creative .res-section {
+  margin-top: 22px;
+  padding-left: 15px;
+  border-left: 2px solid var(--paper-accent);
+}
+.template-creative .res-section-title {
+  border-bottom: none;
+  padding-bottom: 0;
+  margin-bottom: 9px;
+  color: var(--paper-accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .17em;
+  text-transform: uppercase;
+}
+.template-creative .res-item-title { font-size: 14px; font-weight: 650; }
+.template-creative .res-skills {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px 20px;
+}
+.template-creative .res-skill-row { font-size: 12.2px; line-height: 1.45; }
+.template-creative .res-skill-row b {
+  display: block;
+  color: var(--paper-accent);
+  font-size: 11px;
+  letter-spacing: .02em;
+}
 
 /* ---------- 8. Empty states ---------- */
 .res-placeholder {

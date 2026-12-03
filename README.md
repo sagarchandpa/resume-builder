@@ -29,9 +29,16 @@ Below 1020px the settings and actions wrap onto their own rows, and below 560px
 
 - **Live resume preview** — every keystroke re-renders the A4 sheet instantly.
   There is no "generate" step.
-- **Three templates** — **Modern** (accent bar, two-column skills), **Classic**
-  (centred serif header) and **Compact** (tightly spaced, built to fit one
-  page). Switchable at any time without losing content.
+- **Five templates, switchable any time without losing content.** Pick one from
+  the dropdown or click its thumbnail in the gallery above the sheet:
+  **Modern Professional** (accent rule under the header, accent section titles,
+  two-column skills), **Minimal / Clean** (no rules or borders, letterspaced
+  labels, generous whitespace), **Traditional / Corporate** (centred serif,
+  uppercase name, centred section rules), **Creative / Designer** (full-width
+  accent header band with reversed text, oversized name, accent rule down each
+  section) and **Compact** (dense, built to fit one page). Templates change
+  presentation only — the same resume data drives every one, and all four export
+  formats follow the selected template.
 - **Custom accent colours** — a colour picker drives the template's highlight
   colour. The choice is stored with the resume, not with the interface theme.
 - **Repeatable sections** — add or remove any number of work experience,
@@ -225,7 +232,8 @@ The print stylesheet is already tuned; you only need the right settings once:
 
 If your resume spills onto a second page, switch to the **Compact** template or
 trim the number of highlight lines — each line should ideally be one line long on
-the page.
+the page. Multi-page export works in every template; the four layouts differ in
+how much fits on the first page.
 
 ---
 
@@ -273,14 +281,16 @@ Being explicit about what has and has not been checked:
 **Verified during development** (headless Chromium against the real files):
 
 - Live preview updates, adding and removing entries in every repeatable section.
-- All three templates render, and template switching preserves content.
+- All five templates render, and template switching preserves content —
+  asserted across every template, including empty and multi-page resumes.
 - Accent colour changes apply to the resume.
 - Auto-save persists across a page reload; reset and sample loading work.
 - Dark mode toggling, persistence, and OS-preference following.
 - Paper views switch correctly, persist across reload, and are independent of the
   interface theme.
 - HTML escaping: markup typed into a field renders as literal text.
-- Print output: each template produces a single A4 page.
+- Print output: each template produces a single A4 page for the sample, and
+  paginates correctly for a deliberately long resume.
 - Packaging: archive structure, exclusions and naming convention (see
   [`PACKAGING.md`](PACKAGING.md) §6).
 
@@ -307,7 +317,11 @@ Being explicit about what has and has not been checked:
 use `state.personal.github` in `renderResume()`.
 
 **Add a template** — duplicate a `.template-*` block in `style.css` under a new
-name, then add an `<option>` to `#template-select`.
+name, then add an `<option>` to `#template-select` and a matching
+`data-template-pick` button to `.template-gallery`. Both controls write the same
+`state.template` value, so nothing else needs wiring. Keep the layout single-flow
+(no side-by-side body sections): the paginator only breaks pages in vertical gaps
+between blocks.
 
 **Add a whole new section** (e.g. Certifications) — register it in the `SECTIONS`
 object in `app.js`, add a `renderX()` function, and call it from `renderResume()`.

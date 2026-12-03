@@ -63,9 +63,11 @@
         <span class="hdr-label">Template</span>
         <span class="hdr-control">
           <select id="template-select">
-            <option value="classic">Classic</option>
-            <option value="modern">Modern</option>
-            <option value="compact">Compact</option>
+            <option value="modern">Modern Professional</option>
+            <option value="minimal">Minimal / Clean</option>
+            <option value="classic">Traditional / Corporate</option>
+            <option value="creative">Creative / Designer</option>
+            <option value="compact">Compact (dense)</option>
           </select>
         </span>
       </label>
@@ -262,6 +264,31 @@
         </div>
 
         <span class="preview-note">Print settings: A4 · Margins “None” · Background graphics ON</span>
+      </div>
+
+      <!-- Template gallery: CSS-drawn miniatures, no image files. Each button
+           sets state.template and keeps #template-select in sync. -->
+      <div class="template-gallery" role="group" aria-label="Resume template">
+        <button type="button" class="tpl-chip" data-template-pick="modern" aria-pressed="false">
+          <span class="tpl-thumb tpl-thumb-modern" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="tpl-name">Modern Professional</span>
+        </button>
+        <button type="button" class="tpl-chip" data-template-pick="minimal" aria-pressed="false">
+          <span class="tpl-thumb tpl-thumb-minimal" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="tpl-name">Minimal / Clean</span>
+        </button>
+        <button type="button" class="tpl-chip" data-template-pick="classic" aria-pressed="false">
+          <span class="tpl-thumb tpl-thumb-classic" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="tpl-name">Traditional / Corporate</span>
+        </button>
+        <button type="button" class="tpl-chip" data-template-pick="creative" aria-pressed="false">
+          <span class="tpl-thumb tpl-thumb-creative" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="tpl-name">Creative / Designer</span>
+        </button>
+        <button type="button" class="tpl-chip" data-template-pick="compact" aria-pressed="false">
+          <span class="tpl-thumb tpl-thumb-compact" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="tpl-name">Compact (dense)</span>
+        </button>
       </div>
 
       <div class="paper-wrap">

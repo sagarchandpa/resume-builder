@@ -10,6 +10,46 @@
 
 ---
 
+## v1.11 — multi-template system
+
+Five resume templates instead of three, switchable from a thumbnail gallery or
+the existing dropdown, with the resume data untouched by the choice.
+
+| File | Status | What changed |
+| --- | --- | --- |
+| `css/style.css` | changed | Two new template blocks in §7 — `.template-minimal` (no rules or borders, letterspaced small-caps labels, generous whitespace, ink-only) and `.template-creative` (full-width accent header band with reversed text, oversized name, accent rule down each section, three-column skills) — plus a `.template-gallery` / `.tpl-chip` / `.tpl-thumb` block that draws the miniatures in pure CSS |
+| `index.html` | changed | Template gallery markup above the sheet (five `[data-template-pick]` buttons with CSS-drawn thumbnails); `<option>` labels renamed to **Modern Professional**, **Minimal / Clean**, **Traditional / Corporate**, **Creative / Designer**, **Compact (dense)** |
+| `js/app.js` | changed | Caches the gallery buttons, adds `syncTemplateChips()` to mirror `state.template` onto `aria-pressed`, and a click handler that sets the template and updates the `<select>` so both controls agree |
+| `tests/regression.spec.js` | changed | Template-switch test now covers all five; adds a content-preservation test across every template and a gallery-drives-the-select test |
+| `README.md` | changed | Template feature bullet rewritten for five layouts, gallery mentioned, "add a template" steps extended, testing status corrected |
+| `CHANGELOG.md` | changed | This section |
+
+Why it is small: the exporters were already presentation-independent.
+`export-core.js` measures the live DOM with `getComputedStyle` and
+`getBoundingClientRect`, so PDF, SVG and PNG pick up any CSS template without
+changes to a single `export-*.js` module. **No export code was modified** and the
+resume schema is unchanged.
+
+New layouts are constrained to a single vertical flow. The paginator only cuts
+pages in gaps *between* blocks, so side-by-side body sections would risk splitting
+content across pages; the difference between templates comes from the header,
+section rhythm, rules, spacing and type instead.
+
+---
+
+## v1.10 — documentation catch-up
+
+**No code changed.** Documentation only: two earlier changes had no written
+record, and the developer reference still described the app as it was before the
+export work.
+
+| File | Status | What changed |
+| --- | --- | --- |
+| `DOCUMENTATION.md` | changed | §2 lists the seven `export-*.js` modules; §7b documents the second PDF route and how the exports measure the sheet; §8.6/§8.7 explain adding a format and changing printed spacing; §9 gains export checks; §10 records the real PDF/pagination limits |
+| `CHANGELOG.md` | changed | This section, plus backfilled entries for v1.8.1 and v1.8.2 below |
+
+---
+
 ## v1.9 — four export formats
 
 Adds one-click **PDF, Word (.docx), SVG and PNG** export alongside the existing
@@ -43,6 +83,34 @@ Copy the seven `js/export-*.js` files, then `index.html`, `js/app.js`,
 `css/style.css` and `tools/build-preview.js`. Rebuild the single-file preview
 with `node tools/build-preview.js` if you use it. `package.json` and `tests/`
 are optional — they are only needed to run `npm test`.
+
+---
+
+## v1.8.2 — default location changed to Rajkot
+
+The sample resume's Personal Details location is now `Rajkot, Gujarat, India`, and
+the Location input placeholder reads `Rajkot, Gujarat`.
+
+| File | Status | What changed |
+| --- | --- | --- |
+| `js/sample-data.js` | changed | `personal.location`: `Bhavnagar, Gujarat, India` → `Rajkot, Gujarat, India` |
+| `index.html` | changed | Location placeholder → `Rajkot, Gujarat` |
+
+Only `personal.location` changed. The `Bhavnagar, India` values in the
+`experience` and `education` arrays are separate records and were left alone.
+
+---
+
+## v1.8.1 — favicon 404 fixed
+
+`index.html` declared no icon at all, so browsers probed `/favicon.ico` and logged
+a 404. Two assets and two `<link>` elements fix it.
+
+| File | Status | What changed |
+| --- | --- | --- |
+| `favicon.svg` | **added** | The header's document mark (white sheet, folded corner, three text lines) on the brand gradient |
+| `favicon.ico` | **added** | Multi-resolution 16/32/48 fallback for `/favicon.ico` probes and browsers that reject SVG icons |
+| `index.html` | changed | Two `<link rel="icon">` elements in `<head>` |
 
 ---
 

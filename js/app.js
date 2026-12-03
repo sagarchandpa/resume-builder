@@ -30,6 +30,9 @@
     form: document.querySelector('.form-panel'),
     resume: document.getElementById('resume'),
     templateSelect: document.getElementById('template-select'),
+    templateChips: Array.prototype.slice.call(
+      document.querySelectorAll('[data-template-pick]')
+    ),
     accentInput: document.getElementById('accent-input'),
     saveStatus: document.getElementById('save-status'),
     saveDot: document.getElementById('save-dot'),
@@ -554,6 +557,7 @@
     });
 
     els.templateSelect.value = state.template || 'classic';
+    syncTemplateChips();
     els.accentInput.value = state.accent || '#2563eb';
 
     updateCounters();
@@ -609,11 +613,33 @@
     }
   });
 
+  /* Reflect the active template on the gallery chips. The <select> and the
+     chips are two views of the same state.template value. */
+  function syncTemplateChips() {
+    els.templateChips.forEach(function (chip) {
+      const on = chip.dataset.templatePick === (state.template || 'classic');
+      chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
   // --- template + accent ---
   els.templateSelect.addEventListener('change', function () {
     state.template = els.templateSelect.value;
+    syncTemplateChips();
     renderResume();
     save();
+  });
+
+  /* Clicking a thumbnail is the same action as choosing from the <select>:
+     set the value, mirror it into the select, then re-render. */
+  els.templateChips.forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      state.template = chip.dataset.templatePick;
+      els.templateSelect.value = state.template;
+      syncTemplateChips();
+      renderResume();
+      save();
+    });
   });
 
   els.accentInput.addEventListener('input', function () {

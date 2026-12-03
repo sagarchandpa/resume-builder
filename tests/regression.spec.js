@@ -24,10 +24,56 @@ test.describe('editor', () => {
 
   test('switching templates changes the preview class', async ({ page }) => {
     await openWithSample(page);
-    for (const template of ['classic', 'modern', 'compact']) {
+    for (const template of ['modern', 'minimal', 'classic', 'creative', 'compact']) {
       await page.selectOption('#template-select', template);
       await page.waitForTimeout(200);
       await expect(page.locator('#resume')).toHaveClass(new RegExp('template-' + template));
+    }
+  });
+
+  test('every template renders the same content', async ({ page }) => {
+    await openWithSample(page);
+
+    /* Content is presentation-independent: the same resume data must survive a
+       switch through every template, with no section lost or duplicated. */
+    const read = () => page.evaluate(() => {
+      const r = document.getElementById('resume');
+      const text = sel => Array.from(r.querySelectorAll(sel)).map(e => e.textContent.trim());
+      return {
+        name: text('.res-name'),
+        role: text('.res-role'),
+        sections: text('.res-section-title'),
+        items: r.querySelectorAll('.res-item').length,
+        bullets: text('.res-bullets li'),
+        skills: text('.res-skill-row')
+      };
+    });
+
+    let first = null;
+    for (const template of ['modern', 'minimal', 'classic', 'creative', 'compact']) {
+      await page.selectOption('#template-select', template);
+      await page.waitForTimeout(200);
+      const content = await read();
+      expect(content.name).toEqual(['Sagar Chandpa']);
+      expect(content.sections)
+        .toEqual(['Summary', 'Experience', 'Education', 'Skills', 'Projects']);
+      if (!first) first = content;
+      else expect(content).toEqual(first);
+    }
+  });
+
+  test('the thumbnail gallery drives the template', async ({ page }) => {
+    await openWithSample(page);
+
+    for (const template of ['modern', 'minimal', 'classic', 'creative', 'compact']) {
+      await page.click(`[data-template-pick="${template}"]`);
+      await page.waitForTimeout(200);
+
+      /* The chip and the <select> are two views of one value. */
+      await expect(page.locator('#template-select')).toHaveValue(template);
+      await expect(page.locator('#resume')).toHaveClass(new RegExp('template-' + template));
+      await expect(page.locator(`[data-template-pick="${template}"]`))
+        .toHaveAttribute('aria-pressed', 'true');
     }
   });
 

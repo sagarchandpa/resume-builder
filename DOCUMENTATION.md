@@ -76,7 +76,11 @@ Ten numbered sections. Key ones:
   `--paper*` token palette only. Screen-only presentation; the print block
   resets those tokens so the export is always white.
 - **§7 templates** — `.template-classic`, `.template-modern`,
-  `.template-compact` override typography and spacing only.
+  `.template-minimal`, `.template-creative` and `.template-compact` override
+  typography, spacing, rules and the header treatment only. They never touch the
+  markup, so the seven `export-*.js` modules measure the same DOM either way and
+  every export follows the selected template. Keep new layouts single-flow: the
+  paginator only cuts pages in vertical gaps between blocks.
 - **§10 print** — hides the toolbar and the entire form, removes the shadow and
   any `transform: scale()`, sets `@page { size: A4; margin: 0 }`, adds
   `break-inside: avoid` to sections so entries are not split across pages, and
@@ -127,7 +131,7 @@ generated and git-ignored.
 
 ```js
 {
-  template: "classic" | "modern" | "compact",
+  template: "modern" | "minimal" | "classic" | "creative" | "compact",
   accent:   "#2563eb",                     // any hex colour
 
   personal: {

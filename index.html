@@ -266,14 +266,15 @@
         <span class="preview-note">Print settings: A4 · Margins “None” · Background graphics ON</span>
       </div>
 
-      <!-- Template picker: CSS-drawn miniatures, no image files. Each card sets
-           state.template and keeps #template-select in sync. -->
-      <section class="template-picker" aria-labelledby="template-picker-label">
-        <div class="tp-head">
-          <span class="tp-title" id="template-picker-label">Template</span>
+      <!-- Template picker: a disclosure that starts collapsed so it costs one
+           line, and CSS-drawn miniatures so no image files are needed. Each card
+           sets state.template and keeps #template-select in sync. -->
+      <details class="template-picker">
+        <summary class="tp-head">
+          <span class="tp-title">Template</span>
           <span class="tp-current" id="template-current">Traditional / Corporate</span>
-        </div>
-        <div class="template-gallery" role="group" aria-labelledby="template-picker-label">
+        </summary>
+        <div class="template-gallery" role="group" aria-label="Choose a resume template">
           <button type="button" class="tpl-chip" data-template-pick="modern" aria-pressed="false">
             <span class="tpl-thumb tpl-thumb-modern" aria-hidden="true"><i></i><i></i><i></i></span>
             <span class="tpl-name">Modern Professional</span>
@@ -295,7 +296,7 @@
             <span class="tpl-name">Compact (dense)</span>
           </button>
         </div>
-      </section>
+      </details>
 
       <div class="paper-wrap">
         <article id="resume" class="resume template-classic"><!-- rendered by js/app.js --></article>

@@ -757,65 +757,89 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 .preview-note { font-size: 11px; }
 
 /* ---------- Template picker ----------
-   A titled section above the sheet: one card per layout, each showing a
-   CSS-drawn miniature of the page it produces. No image files are involved, so
-   the previews can never go stale or fail to load. The miniatures are
-   decorative (`aria-hidden`); the accessible name is the label under each one. */
+   A collapsed disclosure by default, so the sheet keeps the space and the
+   picker costs a single line until it is wanted. The miniature for each layout
+   is drawn in CSS — no image files — so a preview can never go stale or fail to
+   load. The miniatures are `aria-hidden`; the accessible name is the card label. */
 .template-picker {
-  margin: 0 4px 10px;
-  padding: 10px 12px 12px;
+  margin: 0 4px 8px;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
 }
+.template-picker[open] { padding-bottom: 10px; }
 
+/* The summary is the always-visible row: title, active layout, chevron. */
 .tp-head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 9px;
-}
-.tp-title {
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
   font-size: 11px;
+  line-height: 1.2;
+}
+.tp-head::-webkit-details-marker { display: none; }
+.tp-head:hover .tp-title { color: var(--ink); }
+.tp-head:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
+
+.tp-title {
   font-weight: 700;
-  letter-spacing: .09em;
+  letter-spacing: .08em;
   text-transform: uppercase;
   color: var(--ink-faint);
 }
 .tp-current {
-  font-size: 11px;
+  margin-left: auto;
   font-weight: 600;
   color: var(--accent);
+}
+/* Chevron doubles as the open/closed cue and mirrors when expanded. */
+.tp-head::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-left: 2px;
+  border-right: 1.5px solid var(--ink-faint);
+  border-bottom: 1.5px solid var(--ink-faint);
+  transform: rotate(45deg) translateY(-1px);
+  transition: transform .18s ease;
+}
+.template-picker[open] .tp-head::after {
+  transform: rotate(-135deg) translateY(-1px);
 }
 
 .template-gallery {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
+  padding: 2px 10px 0;
 }
 
 .tpl-chip {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 5px;
   min-width: 0;
-  padding: 8px 8px 9px;
+  padding: 6px 6px 7px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--ink-faint);
   font: inherit;
-  font-size: 10.5px;
-  line-height: 1.3;
+  font-size: 10px;
+  line-height: 1.25;
   text-align: left;
   cursor: pointer;
-  transition: border-color .15s, box-shadow .15s, transform .15s;
+  transition: border-color .15s, box-shadow .15s;
 }
-.tpl-chip:hover {
-  border-color: var(--ink-faint);
-  transform: translateY(-1px);
-}
+.tpl-chip:hover { border-color: var(--ink-faint); }
 .tpl-chip:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -829,99 +853,94 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 
 .tpl-name {
   display: block;
-  min-height: 2.6em;
+  min-height: 2.5em;
 }
 
-/* The miniature: a white page with a header, rules and body text drawn from
-   repeating gradients so each layout reads differently at a glance. */
+/* The miniature: a short page with a header, rules and body text drawn from a
+   repeating gradient, tuned per layout so each reads differently at a glance. */
 .tpl-thumb {
+  --thumb-body-top: 26px;
+  --thumb-body-gap: 7px;
+  --thumb-body-ink: #e3e8f1;
   position: relative;
   display: block;
   width: 100%;
   aspect-ratio: 794 / 1123;
-  padding: 7px 7px 0;
-  border-radius: 4px;
+  padding: 5px 5px 0;
+  border-radius: 3px;
   background: #ffffff;
   border: 1px solid #e2e7ef;
   overflow: hidden;
 }
 .tpl-thumb i {
   display: block;
-  height: 3px;
-  margin-bottom: 4px;
+  height: 2px;
+  margin-bottom: 3px;
   border-radius: 1px;
   background: #c9d1e0;
 }
 .tpl-thumb i:first-child { background: #8f9cb3; }
 
-/* Body text: one repeating gradient filling the page below the header, so the
-   miniature reads as a full document rather than text crowded at the top. Each
-   template tunes the rhythm through these three local custom properties. */
-.tpl-thumb {
-  --thumb-body-top: 34px;
-  --thumb-body-gap: 9px;
-  --thumb-body-ink: #e3e8f1;
-}
 .tpl-thumb::after {
   content: "";
   position: absolute;
-  inset: var(--thumb-body-top) 7px 9px;
+  inset: var(--thumb-body-top) 5px 6px;
   border-radius: 1px;
   background: repeating-linear-gradient(
     to bottom,
-    var(--thumb-body-ink) 0 3px,
-    transparent 3px var(--thumb-body-gap)
+    var(--thumb-body-ink) 0 2px,
+    transparent 2px var(--thumb-body-gap)
   );
 }
 
 /* Modern Professional — accent bar under a left-aligned header */
-.tpl-thumb-modern i:first-child { width: 64%; height: 7px; background: var(--accent); }
+.tpl-thumb-modern i:first-child { width: 64%; height: 5px; background: var(--accent); }
 .tpl-thumb-modern i:nth-child(2) { width: 92%; }
 .tpl-thumb-modern i:nth-child(3) { width: 78%; }
-.tpl-thumb-modern { --thumb-body-top: 36px; }
+.tpl-thumb-modern { --thumb-body-top: 28px; }
 
 /* Minimal / Clean — no rules, short quiet labels, lots of air */
-.tpl-thumb-minimal { padding-top: 11px; }
-.tpl-thumb-minimal i:first-child { width: 46%; height: 5px; background: #9aa5b6; }
+.tpl-thumb-minimal { padding-top: 8px; --thumb-body-top: 34px; --thumb-body-gap: 9px; --thumb-body-ink: #eef1f6; }
+.tpl-thumb-minimal i:first-child { width: 46%; height: 4px; background: #9aa5b6; }
 .tpl-thumb-minimal i:nth-child(2) { width: 80%; background: #e4e9f1; }
 .tpl-thumb-minimal i:nth-child(3) { width: 64%; background: #e4e9f1; }
-.tpl-thumb-minimal { --thumb-body-top: 46px; --thumb-body-gap: 12px; --thumb-body-ink: #eef1f6; }
 
 /* Traditional / Corporate — centred header with a full-width rule */
-.tpl-thumb-classic i:first-child { width: 56%; height: 7px; margin-inline: auto; background: #8f9cb3; }
+.tpl-thumb-classic i:first-child { width: 56%; height: 5px; margin-inline: auto; background: #8f9cb3; }
 .tpl-thumb-classic i:nth-child(2) { width: 88%; margin-inline: auto; background: #cfd6e2; }
 .tpl-thumb-classic i:nth-child(3) { width: 70%; margin-inline: auto; }
-.tpl-thumb-classic { --thumb-body-top: 40px; }
+.tpl-thumb-classic { --thumb-body-top: 30px; }
 
 /* Creative / Designer — filled accent band across the top */
-.tpl-thumb-creative { padding-top: 0; }
+.tpl-thumb-creative { padding-top: 0; --thumb-body-top: 36px; --thumb-body-ink: #e6ebf4; }
 .tpl-thumb-creative i:first-child {
-  width: calc(100% + 14px);
-  height: 22px;
-  margin: 0 -7px 6px;
+  width: calc(100% + 10px);
+  height: 16px;
+  margin: 0 -5px 4px;
   border-radius: 0;
   background: var(--accent);
 }
 .tpl-thumb-creative i:nth-child(2) { width: 76%; }
 .tpl-thumb-creative i:nth-child(3) { width: 90%; }
-.tpl-thumb-creative { --thumb-body-top: 48px; --thumb-body-ink: #e6ebf4; }
 
 /* Compact — dense lines, tighter rhythm */
-.tpl-thumb-compact i { height: 2px; margin-bottom: 3px; }
-.tpl-thumb-compact i:first-child { width: 52%; height: 5px; background: var(--accent); }
+.tpl-thumb-compact { --thumb-body-top: 22px; --thumb-body-gap: 5px; }
+.tpl-thumb-compact i { height: 2px; margin-bottom: 2px; }
+.tpl-thumb-compact i:first-child { width: 52%; height: 4px; background: var(--accent); }
 .tpl-thumb-compact i:nth-child(2) { width: 94%; }
 .tpl-thumb-compact i:nth-child(3) { width: 88%; }
-.tpl-thumb-compact { --thumb-body-top: 28px; --thumb-body-gap: 7px; }
 
-/* Below the two-column breakpoint the picker becomes a scrollable row. */
+/* Below the two-column breakpoint the cards scroll sideways instead of
+   shrinking to the point where the miniatures stop being readable. */
 @media (max-width: 1400px) {
   .template-gallery {
     display: flex;
     overflow-x: auto;
-    padding-bottom: 4px;
+    padding-bottom: 2px;
     scrollbar-width: thin;
   }
-  .tpl-chip { flex: 0 0 96px; }
+  .tpl-chip { flex: 0 0 88px; }
+  .tpl-name { min-height: 0; }
 }
 
 .paper-wrap {

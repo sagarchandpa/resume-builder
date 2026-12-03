@@ -62,8 +62,14 @@ test.describe('editor', () => {
     }
   });
 
-  test('the thumbnail gallery drives the template', async ({ page }) => {
+  test('the template picker drives the template', async ({ page }) => {
     await openWithSample(page);
+
+    /* The picker is a collapsed disclosure, so open it before reaching the cards. */
+    const picker = page.locator('details.template-picker');
+    await expect(picker).not.toHaveAttribute('open', '');
+    await page.click('.tp-head');
+    await expect(picker).toHaveAttribute('open', '');
 
     for (const template of ['modern', 'minimal', 'classic', 'creative', 'compact']) {
       await page.click(`[data-template-pick="${template}"]`);
@@ -75,6 +81,21 @@ test.describe('editor', () => {
       await expect(page.locator(`[data-template-pick="${template}"]`))
         .toHaveAttribute('aria-pressed', 'true');
     }
+  });
+
+  test('the template picker is collapsed until it is opened', async ({ page }) => {
+    await openWithSample(page);
+
+    const picker = page.locator('details.template-picker');
+    await expect(picker).not.toHaveAttribute('open', '');
+    await expect(page.locator('.template-gallery')).toBeHidden();
+    /* The active layout is still named while collapsed. The sample resume
+       carries template: 'modern', so that is the name to expect here. */
+    await expect(page.locator('#template-current')).toHaveText('Modern Professional');
+
+    await page.click('.tp-head');
+    await expect(picker).toHaveAttribute('open', '');
+    await expect(page.locator('.template-gallery')).toBeVisible();
   });
 
   test('accent colour reaches the sheet as --resume-accent', async ({ page }) => {

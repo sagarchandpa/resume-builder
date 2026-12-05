@@ -250,6 +250,255 @@ test.describe('editor', () => {
   });
 });
 
+test.describe('rich text formatting', () => {
+  /* Education and Projects also render .res-para, and Experience has its own
+     bullets, so counting across the whole sheet gives false positives. Everything
+     below is scoped to the Summary section, which is the one under test. */
+  const S = '#resume section.res-section:first-of-type';
+
+  /* A textarea that is not focused has no real selection — Chromium resets it to
+     0 — so any test that wants to format a range must focus first and set the
+     range in the same evaluate. */
+  const selectRange = async (page, selector, from, to) => {
+    await page.evaluate(([sel, a, b]) => {
+      const el = document.querySelector(sel);
+      el.focus();
+      el.setSelectionRange(a, b);
+    }, [selector, from, to]);
+  };
+
+  const setText = async (page, path, text) => {
+    /* Write through the field and let the app's own input handler run, so this
+       exercises the real path rather than poking state directly. */
+    await page.evaluate(([p, t]) => {
+      const el = document.querySelector('[data-path="' + p + '"]');
+      el.value = t;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }, [path, text]);
+    await page.waitForTimeout(250);
+  };
+
+  test('the toolbar appears only for a rich field', async ({ page }) => {
+    await openWithSample(page);
+    await expect(page.locator('.rt-toolbar')).toBeHidden();
+
+    /* single-line field: no toolbar */
+    await page.click('[data-path="personal.email"]');
+    await page.waitForTimeout(150);
+    await expect(page.locator('.rt-toolbar')).toBeHidden();
+
+    /* multiline field: toolbar, positioned above it */
+    const ta = page.locator('textarea[data-path="summary"]');
+    await ta.click();
+    await page.waitForTimeout(200);
+    await expect(page.locator('.rt-toolbar')).toBeVisible();
+
+    const bar = await page.locator('.rt-toolbar').boundingBox();
+    const box = await ta.boundingBox();
+    expect(bar.y).toBeLessThan(box.y);
+    expect(bar.y + bar.height).toBeLessThanOrEqual(box.y);
+    expect(await page.$$eval('.rt-btn', b => b.map(x => x.dataset.rt)))
+      .toEqual(['bold', 'italic', 'underline', 'ul', 'ol']);
+  });
+
+  test('bold, italic and underline wrap a selection and unwrap it again', async ({ page }) => {
+    await openWithSample(page);
+    const ta = page.locator('textarea[data-path="summary"]');
+    await ta.click();
+    await setText(page, 'summary', 'Web designer building sites');
+
+    const cases = [
+      { word: 'designer', marker: '**', button: 'bold', tag: 'strong' },
+      { word: 'building', marker: '*', button: 'italic', tag: 'em' },
+      { word: 'sites', marker: '__', button: 'underline', tag: 'u' }
+    ];
+
+    for (const c of cases) {
+      const idx = (await ta.inputValue()).indexOf(c.word);
+      await selectRange(page, '[data-path="summary"]', idx, idx + c.word.length);
+      await page.click(`.rt-btn[data-rt="${c.button}"]`);
+      await page.waitForTimeout(200);
+
+      const value = await ta.inputValue();
+      expect(value).toContain(c.marker + c.word + c.marker);
+      /* the sheet shows the real tag, and the markers are nowhere on it */
+      expect(await page.$$eval(`${S} .res-para ${c.tag}`, e => e.map(x => x.textContent)))
+        .toEqual([c.word]);
+      expect(await page.$eval('#resume', e => e.textContent)).not.toContain(c.marker);
+
+      /* pressing again removes it — that is "remove formatting" */
+      const wrapped = c.marker + c.word + c.marker;
+      const widx = (await ta.inputValue()).indexOf(wrapped);
+      await selectRange(page, '[data-path="summary"]', widx, widx + wrapped.length);
+      await page.click(`.rt-btn[data-rt="${c.button}"]`);
+      await page.waitForTimeout(200);
+      expect(await ta.inputValue()).not.toContain(c.marker + c.word + c.marker);
+      expect(await page.$$eval(`${S} .res-para ${c.tag}`, e => e.length)).toBe(0);
+    }
+  });
+
+  test('keyboard shortcuts work only while a rich field has focus', async ({ page }) => {
+    await openWithSample(page);
+    const ta = page.locator('textarea[data-path="summary"]');
+    await ta.click();
+    await setText(page, 'summary', 'Shortcut test words');
+
+    await ta.evaluate(() => {
+      const el = document.querySelector('[data-path="summary"]');
+      el.setSelectionRange(9, 13);           // "test"
+    });
+    const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+    await page.keyboard.press(`${mod}+b`);
+    await page.waitForTimeout(200);
+    expect(await ta.inputValue()).toContain('**test**');
+
+    /* the same key outside a rich field must not insert anything */
+    const name = page.locator('[data-path="personal.fullName"]');
+    await name.click();
+    const before = await name.inputValue();
+    await page.keyboard.press(`${mod}+b`);
+    await page.waitForTimeout(150);
+    expect(await name.inputValue()).toBe(before);
+  });
+
+  test('bulleted and numbered lists, and switching between them', async ({ page }) => {
+    await openWithSample(page);
+    await setText(page, 'summary', '- first point\n- second point');
+
+    expect(await page.$$eval(S + ' ul.res-bullets li', e => e.length)).toBe(2);
+    expect(await page.$$eval(S + ' ol', e => e.length)).toBe(0);
+
+    const ta = page.locator('textarea[data-path="summary"]');
+    await ta.click();
+    await ta.evaluate(() => {
+      const el = document.querySelector('[data-path="summary"]');
+      el.setSelectionRange(0, el.value.length);
+    });
+    await page.click('.rt-btn[data-rt="ol"]');
+    await page.waitForTimeout(250);
+
+    expect(await ta.inputValue()).toBe('1. first point\n2. second point');
+    expect(await page.$$eval(S + ' ol.res-bullets-num li', e => e.length)).toBe(2);
+    expect(await page.$$eval(S + ' .res-num', e => e.map(x => x.textContent)))
+      .toEqual(['1.', '2.']);
+
+    /* and back again */
+    /* A collapsed caret would convert only the caret's own line, so select all
+       three lines before switching back. */
+    const full = (await ta.inputValue()).length;
+    await selectRange(page, '[data-path="summary"]', 0, full);
+    await page.click('.rt-btn[data-rt="ul"]');
+    await page.waitForTimeout(250);
+    expect(await page.$$eval(S + ' ul.res-bullets li', e => e.length)).toBe(2);
+    expect(await page.$$eval(S + ' ol', e => e.length)).toBe(0);
+  });
+
+  test('paragraphs and lists coexist in one field', async ({ page }) => {
+    await openWithSample(page);
+    await setText(page, 'summary',
+      'Intro paragraph with **bold**.\n- a bullet\n- another bullet\n1. one\n2. two\nClosing paragraph.');
+
+    expect(await page.$$eval(S + ' .res-para', e => e.length)).toBe(2);
+    expect(await page.$$eval(S + ' ul.res-bullets li', e => e.length)).toBe(2);
+    expect(await page.$$eval(S + ' ol.res-bullets-num li', e => e.length)).toBe(2);
+    expect(await page.$$eval(S + ' .res-para strong', e => e.map(x => x.textContent)))
+      .toEqual(['bold']);
+  });
+
+  test('formatting cannot inject markup', async ({ page }) => {
+    await openWithSample(page);
+    await setText(page, 'summary',
+      '<script>window.__pwned = 1<\/script><img src=x onerror="window.__pwned=2"> **bold**');
+
+    /* nothing executed, and the tags are text on the sheet */
+    expect(await page.evaluate(() => window.__pwned)).toBeUndefined();
+    expect(await page.$$eval('#resume script', e => e.length)).toBe(0);
+    expect(await page.$$eval('#resume img', e => e.length)).toBe(0);
+    const text = await page.$eval(S + ' .res-para', e => e.textContent);
+    expect(text).toContain('<script>');
+    expect(text).toContain('<img src=x');
+    /* the genuine marker still worked */
+    expect(await page.$$eval(S + ' .res-para strong', e => e.map(x => x.textContent)))
+      .toEqual(['bold']);
+  });
+
+  test('formatting survives a reload and plain saves are untouched', async ({ page }) => {
+    await openWithSample(page);
+    await setText(page, 'summary', 'Keep **this** bold');
+    await expect.poll(() => page.evaluate(() =>
+      JSON.parse(localStorage.getItem('resume-builder:data:v1')).summary))
+      .toBe('Keep **this** bold');
+
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForTimeout(400);
+    expect(await page.$$eval(S + ' .res-para strong', e => e.map(x => x.textContent)))
+      .toEqual(['this']);
+
+    /* a save from before this feature is plain text and still renders as before */
+    await page.evaluate(() => {
+      const K = 'resume-builder:data:v1';
+      const d = JSON.parse(localStorage.getItem(K));
+      d.summary = 'Plain summary, no markers at all.';
+      d.experience[0].summary = 'Line one\nLine two';
+      localStorage.setItem(K, JSON.stringify(d));
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForTimeout(400);
+    expect(await page.$eval(S + ' .res-para', e => e.textContent.trim()))
+      .toBe('Plain summary, no markers at all.');
+    /* The plain highlights still render one bullet per line, as they always did. */
+    expect(await page.$$eval('#resume .res-bullets li', e => e.map(x => x.textContent.trim())))
+      .toEqual(['Line one', 'Line two']);
+  });
+
+  test('all five templates render formatting the same way', async ({ page }) => {
+    await openWithSample(page);
+    await setText(page, 'summary', 'A **bold** word\n- a bullet\n1. numbered');
+
+    for (const tpl of ['modern', 'minimal', 'classic', 'creative', 'compact']) {
+      await page.selectOption('#template-select', tpl);
+      await page.waitForTimeout(150);
+      await expect(page.locator('#resume')).toHaveClass(new RegExp('template-' + tpl));
+
+      const summary = page.locator(S);
+      const sheet = {
+        strong: await summary.locator('.res-para strong, li strong').allTextContents(),
+        ul: await summary.locator('ul.res-bullets li').count(),
+        ol: await summary.locator('ol.res-bullets-num li').count(),
+        nums: await summary.locator('.res-num').allTextContents()
+      };
+      expect(sheet.strong).toEqual(['bold']);
+      expect(sheet.ul).toBe(1);
+      expect(sheet.ol).toBe(1);
+      expect(sheet.nums).toEqual(['1.']);
+    }
+  });
+
+  test('formatting does not disturb ordering, visibility or the design', async ({ page }) => {
+    await openWithSample(page);
+    await setText(page, 'summary', '**bold** and a list\n- one\n- two');
+
+    const read = () => page.evaluate(() => {
+      const d = JSON.parse(localStorage.getItem('resume-builder:data:v1'));
+      return { order: d.sectionOrder, hidden: d.sectionHidden, margin: d.design.margin };
+    });
+    const before = await read();
+
+    /* hide a different section and reorder: the summary keeps its formatting */
+    await page.click('[data-vis-toggle="education"]');
+    await page.waitForTimeout(200);
+    expect(await page.$$eval(S + ' .res-para strong', e => e.map(x => x.textContent)))
+      .toEqual(['bold']);
+
+    await page.click('[data-vis-toggle="education"]');
+    await page.waitForTimeout(200);
+    const after = await read();
+    expect(after.order).toEqual(before.order);
+    expect(after.hidden).toEqual([]);
+    expect(after.margin).toBe(before.margin);
+  });
+});
+
 test.describe('section visibility', () => {
   const titles = (page) => page.$$eval('#resume .res-section-title',
     els => els.map(e => e.textContent.trim()));

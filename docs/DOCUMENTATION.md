@@ -326,6 +326,10 @@ The app uses two keys:
 | `isHidden(key)` | True when that section should not appear on the resume. |
 | `syncVisibilityToDom()` | Reflects `state.sectionHidden` onto the five cards: `is-hidden` class, `aria-pressed`, and the toggle's label. No re-render, no save. |
 | `setSectionHidden(key, hidden)` | Adds or removes one key, then re-renders the preview and saves. The single code path behind both hide and show. |
+| `richHtml(text, opts)` | Renders a rich field through `window.RichText.toHtml()`. Plain text takes the same path and produces the same markup as before. |
+| `RichText.parse(text, linesAreBullets)` | Turns marker text into `{ type: 'p'|'ul'|'ol', items }` blocks. `linesAreBullets` reproduces the old one-bullet-per-line behaviour of experience highlights. |
+| `RichText.toHtml(text, opts)` | Escapes first, then emits only `<strong>`, `<em>`, `<u>`, `<ul>`, `<ol>`, `<li>` and `.res-num`. `opts.para` lets the caller keep its own wrapper element. |
+| `runsFromHtml(html, base)` | In `export-docx.js`: walks the parser's tags into `<w:b/>`, `<w:i/>`, `<w:u/>` runs. Takes HTML, not markers — see RICH-TEXT.md §6. |
 | `applyDesign()` | Writes `state.design` into inline custom properties on `#resume`. Called from `renderResume()`, next to the accent. Only non-default values are written, so the print/export token blocks keep their own rhythm. |
 | `normalizeDesign(design)` | Clamps and repairs a loaded design block; fills defaults when it is missing, which is how pre-feature saves keep working. |
 | `initPreview()` | Owns the full-screen preview: copies `#resume` into `#preview-resume` on open, handles Esc / backdrop / ✕, keeps Tab inside the dialog, and binds the `P` shortcut. |
@@ -501,6 +505,7 @@ Each sizeable feature has its own file beside this one:
 | [`SECTION-ORDERING.md`](SECTION-ORDERING.md) | `sectionOrder`, drag and keyboard reordering, DOCX order |
 | [`SCROLLING.md`](SCROLLING.md) | the viewport shell, both scroll boundaries, scrollbar styling |
 | [`SECTION-VISIBILITY.md`](SECTION-VISIBILITY.md) | `sectionHidden`, the eye toggles, and why removal beats hiding |
+| [`RICH-TEXT.md`](RICH-TEXT.md) | markers, the parser, the safety property, and the export map |
 | [`PREVIEW.md`](PREVIEW.md) | the full-screen preview overlay |
 | [`DARK-MODE.md`](DARK-MODE.md) | dark mode |
 | [`PAPER-VIEWS.md`](PAPER-VIEWS.md) | paper views and the export guarantee |

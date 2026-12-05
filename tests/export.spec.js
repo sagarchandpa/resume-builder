@@ -295,6 +295,137 @@ test.describe('multi-page handling', () => {
   });
 });
 
+test.describe('rich text in exports', () => {
+  const RICH = {
+    summary: 'A **bold** claim and an _italic_ note with __underlined__ words.',
+    highlights: 'Built **fast** pages\n- Reduced load by 40%\n1. First numbered\n2. Second numbered'
+  };
+
+  const loadRich = async (page) => {
+    await page.evaluate((rich) => {
+      const K = 'resume-builder:data:v1';
+      const d = JSON.parse(localStorage.getItem(K));
+      d.summary = rich.summary;
+      d.experience[0].summary = rich.highlights;
+      d.education[0].details = 'Graduated with **honours**';
+      d.projects[0].description = 'A __tiny__ tool with _style_';
+      localStorage.setItem(K, JSON.stringify(d));
+    }, RICH);
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForTimeout(450);
+  };
+
+  test('SVG carries the weight, style, underline and the numbers', async ({ page }) => {
+    await openWithSample(page);
+    const plain = (await exportAs(page, 'svg')).buffer.toString('utf8');
+    expect(plain).not.toContain('font-style="italic"');
+
+    await loadRich(page);
+    const svg = (await exportAs(page, 'svg')).buffer.toString('utf8');
+
+    expect(svg).toContain('font-weight="700"');
+    expect(svg).toContain('font-style="italic"');
+    expect(svg).toContain('text-decoration="underline"');
+    /* numbered markers are ordinary text, so they survive as text */
+    expect(svg).toContain('>1.');
+    expect(svg).toContain('>2.');
+    /* and no markers leaked through as literal characters */
+    expect(svg).not.toContain('**');
+    expect(svg).not.toContain('__');
+  });
+
+  test('Word carries real runs and a decimal list', async ({ page }) => {
+    await openWithSample(page);
+    await loadRich(page);
+
+    const zip = readZip((await exportAs(page, 'docx')).buffer);
+    const doc = zip['word/document.xml'].toString('utf8');
+    const numbering = zip['word/numbering.xml'].toString('utf8');
+
+    expect(doc).toContain('<w:b/>');
+    expect(doc).toContain('<w:i/>');
+    expect(doc).toContain('<w:u w:val="single"/>');
+    expect(numbering).toContain('w:numFmt w:val="decimal"');
+
+    /* the text is there without its markers, and the tags never leaked as text */
+    expect(doc).toContain('bold');
+    expect(doc).not.toContain('**');
+    expect(doc).not.toContain('&lt;strong');
+    expect(doc).not.toContain('&lt;em');
+  });
+
+  test('PDF and PNG still produce valid files with formatting', async ({ page }) => {
+    await openWithSample(page);
+    await loadRich(page);
+
+    const pdf = await exportAs(page, 'pdf');
+    expect(isPdf(pdf.buffer)).toBe(true);
+    expect(pdfPageCount(pdf.buffer)).toBeGreaterThan(0);
+
+    const png = await exportAs(page, 'png');
+    expect(isPng(png.buffer)).toBe(true);
+  });
+
+  test('a long formatted resume still paginates', async ({ page }) => {
+    await openWithSample(page);
+    /* repeat the rich highlights across many roles */
+    await page.evaluate(() => {
+      const K = 'resume-builder:data:v1';
+      const d = JSON.parse(localStorage.getItem(K));
+      const base = d.experience[0];
+      d.experience = [];
+      for (let i = 0; i < 8; i++) {
+        d.experience.push(Object.assign({}, base, {
+          role: 'Role ' + (i + 1),
+          summary: 'Built **fast** pages\n- Reduced load by 40%\n- Led three developers\n1. First numbered\n2. Second numbered'
+        }));
+      }
+      localStorage.setItem(K, JSON.stringify(d));
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForTimeout(450);
+
+    const pdf = await exportAs(page, 'pdf');
+    console.log('pages with formatted long resume:', pdfPageCount(pdf.buffer));
+    expect(pdfPageCount(pdf.buffer)).toBeGreaterThan(1);
+    expect(isPng((await exportAs(page, 'png')).buffer)).toBe(true);
+  });
+
+  test('plain text exports are byte-identical to before the feature', async ({ page }) => {
+    /* The whole feature must be inert when nobody types a marker. These are the
+       hashes from the previous release, including numbering.xml, which only
+       carries the decimal definition when a numbered list actually exists. */
+    await openWithSample(page);
+
+    expect(crypto.createHash('sha256').update((await exportAs(page, 'svg')).buffer).digest('hex'))
+      .toBe('c43b01d7831b40ec609e981cf8fb179ef74e34b4967f62895b67ab9bf89e3b51');
+    expect(crypto.createHash('sha256').update((await exportAs(page, 'png')).buffer).digest('hex'))
+      .toBe('8dd705a19fadfc821e31d19d2b660d303cb4bd269d85d966102be2c83a964f27');
+
+    const zip = readZip((await exportAs(page, 'docx')).buffer);
+    expect(crypto.createHash('sha256').update(zip['word/document.xml']).digest('hex'))
+      .toBe('529844cfe8a0d4dbffc544fc0159519a942a571596546690859ff62d9bdda645');
+    expect(crypto.createHash('sha256').update(zip['word/numbering.xml']).digest('hex'))
+      .toBe('484d5ba794f0f7160097d5abc40776d2812a26c507793ebd4dd3f2cc55b65f8c');
+  });
+
+  test('formatting survives being hidden and shown again', async ({ page }) => {
+    await openWithSample(page);
+    await loadRich(page);
+
+    await page.click('[data-vis-toggle="experience"]');
+    await page.waitForTimeout(250);
+    let svg = (await exportAs(page, 'svg')).buffer.toString('utf8');
+    expect(svg).not.toContain('>EXPERIENCE<');
+
+    await page.click('[data-vis-toggle="experience"]');
+    await page.waitForTimeout(250);
+    svg = (await exportAs(page, 'svg')).buffer.toString('utf8');
+    expect(svg).toContain('>EXPERIENCE<');
+    expect(svg).toContain('font-weight="700"');
+  });
+});
+
 test.describe('section visibility in exports', () => {
   /* Hides one section through its toggle and waits for the preview to settle. */
   const hide = async (page, key) => {

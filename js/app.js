@@ -318,6 +318,16 @@
     return String(value == null ? '' : value).trim();
   }
 
+  /* The multiline fields that accept inline formatting and lists. Single-line
+     fields are deliberately excluded: bolding an email address helps nobody, and
+     the toolbar would end up in eighteen cramped inputs. */
+  const RICH_FIELDS = ['summary', 'summary', 'details', 'description'];
+
+  /** Render a rich field to sheet HTML. */
+  function richHtml(text, opts) {
+    return window.RichText.toHtml(text, opts);
+  }
+
   /** Join non-empty parts with a separator: joinParts(['A','','B'], ' · ') */
   function joinParts(parts, sep) {
     return parts.map(clean).filter(Boolean).join(sep);
@@ -329,14 +339,6 @@
     const to = clean(end);
     if (from && to) return from + ' – ' + to;
     return from || to;
-  }
-
-  /** Split a textarea into bullet lines (one per line, "- " prefixes removed). */
-  function toBullets(text) {
-    return String(text || '')
-      .split(/\r?\n/)
-      .map(function (line) { return line.replace(/^\s*[-•*]\s*/, '').trim(); })
-      .filter(Boolean);
   }
 
   /* ----------------------------------------------------------------------
@@ -447,11 +449,11 @@
     if (!items.length) return '';
 
     return items.map(function (job) {
-      const bullets = toBullets(job.summary);
-      const bulletHtml = bullets.length
-        ? '<ul class="res-bullets">' +
-            bullets.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') +
-          '</ul>'
+      /* Highlights were always one bullet per line, so a line without a marker
+         is still a bullet. `linesAreBullets` preserves that, which is what keeps
+         an unformatted resume identical to earlier releases. */
+      const bulletHtml = clean(job.summary)
+        ? richHtml(clean(job.summary), { linesAreBullets: true })
         : '';
 
       return (
@@ -490,9 +492,7 @@
             '</div>' +
             '<div class="res-item-meta">' + esc(dateRange(edu.start, edu.end)) + '</div>' +
           '</div>' +
-          (clean(edu.details)
-            ? '<div class="res-para">' + esc(clean(edu.details)) + '</div>'
-            : '') +
+          (clean(edu.details) ? richHtml(clean(edu.details)) : '') +
         '</div>'
       );
     }).join('');
@@ -539,9 +539,7 @@
             '</div>' +
             '<div class="res-item-meta">' + esc(clean(project.link)) + '</div>' +
           '</div>' +
-          (clean(project.description)
-            ? '<div class="res-para">' + esc(clean(project.description)) + '</div>'
-            : '') +
+          (clean(project.description) ? richHtml(clean(project.description)) : '') +
         '</div>'
       );
     }).join('');
@@ -631,7 +629,9 @@
        adding a section is one entry here plus one key in DEFAULT_SECTION_ORDER. */
     const parts = {
       summary: section('Summary', clean(state.summary)
-        ? '<p class="res-para">' + esc(clean(state.summary)) + '</p>'
+        ? richHtml(clean(state.summary), {
+            para: function (inner) { return '<p class="res-para">' + inner + '</p>'; }
+          })
         : ''),
       experience: section('Experience', renderExperience(state.experience)),
       education: section('Education', renderEducation(state.education)),
@@ -1095,6 +1095,228 @@
   });
 
   syncVisibilityToDom();
+
+  /* ----------------------------------------------------------------------
+     Rich text: the formatting toolbar
+
+     A floating toolbar that appears above the field being edited, so the panel
+     does not fill up with one toolbar per textarea. It writes Markdown-style
+     markers into the existing <textarea> through setRangeText(), which:
+
+       * keeps the browser's own undo history working,
+       * fires a native `input` event, so the existing save/render pipeline runs
+         with no special case, and
+       * leaves selection and caret where the user expects them.
+
+     Nothing here stores HTML. See js/richtext.js for why that matters.
+     ---------------------------------------------------------------------- */
+
+  const RICH_SELECTOR = '[data-path="summary"], [data-index-field="summary"], ' +
+    '[data-index-field="details"], [data-index-field="description"]';
+
+  let richToolbar = null;
+  let richField = null;
+
+  function buildToolbar() {
+    const bar = document.createElement('div');
+    bar.className = 'rt-toolbar';
+    bar.hidden = true;
+    bar.setAttribute('role', 'toolbar');
+    bar.setAttribute('aria-label', 'Text formatting');
+
+    [
+      { cmd: 'bold', label: 'B', title: 'Bold (Ctrl+B)', cls: 'rt-bold' },
+      { cmd: 'italic', label: 'I', title: 'Italic (Ctrl+I)', cls: 'rt-italic' },
+      { cmd: 'underline', label: 'U', title: 'Underline (Ctrl+U)', cls: 'rt-underline' },
+      { sep: true },
+      { cmd: 'ul', label: '• List', title: 'Bulleted list' },
+      { cmd: 'ol', label: '1. List', title: 'Numbered list' }
+    ].forEach(function (spec) {
+      if (spec.sep) {
+        const sep = document.createElement('span');
+        sep.className = 'rt-sep';
+        bar.appendChild(sep);
+        return;
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'rt-btn ' + (spec.cls || '');
+      btn.dataset.rt = spec.cmd;
+      btn.title = spec.title;
+      btn.setAttribute('aria-label', spec.title);
+      btn.textContent = spec.label;
+      bar.appendChild(btn);
+    });
+
+    document.body.appendChild(bar);
+    return bar;
+  }
+
+  /** Place the toolbar above the field that currently has focus. */
+  function positionToolbar() {
+    if (!richToolbar || !richField) return;
+    const box = richField.getBoundingClientRect();
+    const bar = richToolbar.getBoundingClientRect();
+    const top = box.top - bar.height - 6;
+
+    richToolbar.style.top = (top > 4 ? top : box.bottom + 6) + 'px';
+    richToolbar.style.left = Math.min(box.left, window.innerWidth - bar.width - 8) + 'px';
+  }
+
+  /** Show the toolbar for a field, or hide it when nothing rich is focused. */
+  function showToolbarFor(field) {
+    if (!richToolbar) richToolbar = buildToolbar();
+    richField = field;
+    if (!field) { richToolbar.hidden = true; return; }
+    richToolbar.hidden = false;
+    positionToolbar();
+    syncToolbarState();
+  }
+
+  /** Reflect the markers around the caret on the three toggle buttons. */
+  function syncToolbarState() {
+    if (!richField || !richToolbar) return;
+    const value = richField.value;
+    const at = richField.selectionStart;
+    const before = value.slice(0, at);
+
+    const active = {
+      bold: (before.match(/\*\*/g) || []).length % 2 === 1,
+      italic: (before.match(/(?<![\w*])\*(?!\*)/g) || []).length % 2 === 1,
+      underline: (before.match(/__/g) || []).length % 2 === 1,
+      ul: /^\s*-\s/m.test(value),
+      ol: /^\s*\d+[.)]\s/m.test(value)
+    };
+
+    richToolbar.querySelectorAll('[data-rt]').forEach(function (btn) {
+      const on = !!active[btn.dataset.rt];
+      btn.classList.toggle('is-on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  /**
+   * Wrap the selection in `marker`, or unwrap it when it is already wrapped.
+   * With no selection an empty pair is inserted and the caret placed between.
+   */
+  function toggleInline(field, marker) {
+    const start = field.selectionStart;
+    const end = field.selectionEnd;
+    const value = field.value;
+    const len = marker.length;
+
+    const selected = value.slice(start, end);
+    const outerStart = start - len;
+    const outerEnd = end + len;
+
+    /* Already wrapped inside or around the selection: remove the markers. */
+    if (selected.startsWith(marker) && selected.endsWith(marker) && selected.length >= len * 2) {
+      const inner = selected.slice(len, selected.length - len);
+      field.setRangeText(inner, start, end, 'select');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+    if (outerStart >= 0 && value.slice(outerStart, start) === marker &&
+        value.slice(end, outerEnd) === marker) {
+      field.setRangeText(selected, outerStart, outerEnd, 'select');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+
+    field.setRangeText(marker + selected + marker, start, end, 'select');
+    /* With nothing selected, put the caret between the markers so typing works. */
+    if (start === end) {
+      field.setSelectionRange(start + len, start + len);
+    } else {
+      field.setSelectionRange(start + len, end + len);
+    }
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    syncToolbarState();
+  }
+
+  /** Turn the caret's line(s) into list items, or strip the marker again. */
+  function toggleLinePrefix(field, mode) {
+    const value = field.value;
+    const start = field.selectionStart;
+    const end = field.selectionEnd;
+
+    /* Expand the range to whole lines. */
+    const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+    let lineEnd = value.indexOf('\n', end);
+    if (lineEnd === -1) lineEnd = value.length;
+
+    const chunk = value.slice(lineStart, lineEnd);
+    const lines = chunk.split('\n');
+    const bulletRe = /^\s*-\s+/;
+    const numberRe = /^\s*\d+[.)]\s+/;
+
+    const already = lines.every(function (line) {
+      return mode === 'ul' ? bulletRe.test(line) : numberRe.test(line);
+    });
+
+    const next = lines.map(function (line, i) {
+      const bare = line.replace(bulletRe, '').replace(numberRe, '');
+      if (already) return bare;                                  // toggle off
+      return (mode === 'ul' ? '- ' : (i + 1) + '. ') + bare;     // toggle on / switch
+    }).join('\n');
+
+    field.setRangeText(next, lineStart, lineEnd, 'end');
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    syncToolbarState();
+  }
+
+  /* --- show, hide and reposition the toolbar --- */
+  document.addEventListener('focusin', function (event) {
+    const field = event.target;
+    if (field.matches && field.matches(RICH_SELECTOR)) {
+      showToolbarFor(field);
+    } else if (richField) {
+      showToolbarFor(null);
+    }
+  });
+
+  /* Selection changes move the "which marker am I inside" state. */
+  ['click', 'keyup', 'select'].forEach(function (type) {
+    document.addEventListener(type, function (event) {
+      if (richField && event.target === richField) syncToolbarState();
+    });
+  });
+
+  window.addEventListener('scroll', positionToolbar, true);
+  window.addEventListener('resize', positionToolbar);
+
+  if (richToolbar === null) richToolbar = buildToolbar();
+
+  richToolbar.addEventListener('mousedown', function (event) {
+    /* Keep focus (and therefore the selection) in the textarea. */
+    event.preventDefault();
+  });
+
+  richToolbar.addEventListener('click', function (event) {
+    const btn = event.target.closest('[data-rt]');
+    if (!btn || !richField) return;
+    const cmd = btn.dataset.rt;
+
+    if (cmd === 'bold') toggleInline(richField, '**');
+    else if (cmd === 'italic') toggleInline(richField, '*');
+    else if (cmd === 'underline') toggleInline(richField, '__');
+    else toggleLinePrefix(richField, cmd);
+
+    richField.focus();
+    syncToolbarState();
+  });
+
+  /* Shortcuts, bound only while a rich field has focus. Ctrl/Cmd only — plain
+     letters stay available for typing. */
+  document.addEventListener('keydown', function (event) {
+    if (!richField || event.target !== richField) return;
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+
+    const key = event.key.toLowerCase();
+    if (key === 'b') { event.preventDefault(); toggleInline(richField, '**'); }
+    else if (key === 'i') { event.preventDefault(); toggleInline(richField, '*'); }
+    else if (key === 'u') { event.preventDefault(); toggleInline(richField, '__'); }
+  });
 
   els.accentInput.addEventListener('input', function () {
     state.accent = els.accentInput.value;

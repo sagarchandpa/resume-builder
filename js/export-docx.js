@@ -154,6 +154,7 @@
     var o = opts || {};
     var props = [];
     if (o.italic) props.push('<w:i/>');
+    if (o.underline) props.push('<w:u w:val="single"/>');
     if (o.allCaps) props.push('<w:caps/>');
     if (o.bold) props.push('<w:b/>');
     if (o.colour) props.push('<w:color w:val="' + hex(o.colour) + '"/>');
@@ -161,6 +162,77 @@
     if (o.spacing) props.push('<w:spacing w:val="' + Math.round(o.spacing * 20) + '"/>');
     var rPr = props.length ? '<w:rPr>' + props.join('') + '</w:rPr>' : '';
     return '<w:r>' + rPr + '<w:t xml:space="preserve">' + xml(text) + '</w:t></w:r>';
+  }
+
+  /* Turn a parsed rich line into Word runs.
+   *
+   * Takes the parser's HTML rather than the raw markers: by this point the
+   * markers are already resolved into <strong>/<em>/<u>, so re-scanning for
+   * asterisks would emit the tags as literal text. Walking the tags also gets
+   * nesting right for free, which marker-toggling does not.
+   */
+  function runsFromHtml(html, base) {
+    var o = base || {};
+    var src = String(html == null ? '' : html);
+    var out = '';
+    var bold = false, italic = false, underline = false;
+    var buffer = '';
+
+    function flush() {
+      if (!buffer) return;
+      var opts = { size: o.size, colour: o.colour };
+      if (bold) opts.bold = true;
+      if (italic) opts.italic = true;
+      if (underline) opts.underline = true;
+      out += run(buffer, opts);
+      buffer = '';
+    }
+
+    /* Only the tags the parser can emit are recognised; anything else is text,
+       because the parser already escaped it. */
+    var TAG = /<(\/?)(strong|em|u)>/g;
+    var last = 0;
+    var m;
+
+    function unescape(text) {
+      return text.replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+    }
+
+    while ((m = TAG.exec(src)) !== null) {
+      buffer += unescape(src.slice(last, m.index));
+      flush();
+      var on = m[1] !== '/';
+      if (m[2] === 'strong') bold = on;
+      else if (m[2] === 'em') italic = on;
+      else underline = on;
+      last = TAG.lastIndex;
+    }
+    buffer += unescape(src.slice(last));
+    flush();
+
+    return out;
+  }
+
+  /* Emit one rich field as a sequence of paragraphs and real Word lists.
+     `linesAreBullets` mirrors the sheet: every line is a bullet unless it is
+     visibly numbered, which is how experience highlights have always behaved. */
+  function pushRichBlocks(blocks, text, opts) {
+    var o = opts || {};
+    var parsed = window.RichText.parse(text, !!o.linesAreBullets);
+
+    parsed.forEach(function (block) {
+      block.items.forEach(function (item) {
+        var runs = runsFromHtml(item.html, { size: o.size || 10 });
+
+        if (block.type === 'p') {
+          blocks.push(para(runs, { style: o.style || 'Body' }));
+        } else {
+          var numId = block.type === 'ol' ? o.numBase + 40 : o.numBase;
+          blocks.push(para(runs, { style: 'Bullet', numId: numId }));
+        }
+      });
+    });
   }
 
   /* A paragraph. `opts` may set style, align, spacingBefore/After, border. */
@@ -283,7 +355,7 @@
     function pushSummary() {
       if (!state.summary || !String(state.summary).trim()) return;
       heading('Summary');
-      blocks.push(para(run(String(state.summary).trim(), { size: 10.5 }), { style: 'Body' }));
+      pushRichBlocks(blocks, String(state.summary).trim(), { size: 10.5, numBase: 1 });
     }
 
     function pushExperience() {
@@ -305,13 +377,36 @@
         var sub = [job.company, job.location].filter(function (v) { return v && v.trim(); }).join(' · ');
         if (sub) blocks.push(para(run(sub, { size: 9.5, colour: '#4B5363' }), { style: 'ItemSub' }));
 
-        String(job.summary || '').split('\n').forEach(function (line) {
-          var text = line.trim();
-          if (!text) return;
-          blocks.push(para(run(text.replace(/^[-•*]\s*/, ''), { size: 10 }),
-            { style: 'Bullet', numId: numId }));
-        });
-        numId += 1;
+        /* Rich highlights: a "1." line becomes a real numbered list, a bare or
+           "-" line a bullet, matching what the sheet shows. */
+        var rich = window.RichText ? window.RichText.parse(job.summary, true) : null;
+        var bulletId = numId;
+
+        if (rich) {
+          rich.forEach(function (block) {
+            if (block.type === 'ol') {
+              block.items.forEach(function (item) {
+                var runs = runsFromHtml(item.html, { size: 10 });
+                blocks.push(para(runs, { style: 'Bullet', numId: bulletId + 40 }));
+              });
+              numId += 1;
+            } else {
+              block.items.forEach(function (item) {
+                var runs = runsFromHtml(item.html, { size: 10 });
+                blocks.push(para(runs, { style: 'Bullet', numId: bulletId }));
+              });
+            }
+          });
+          numId += 1;
+        } else {
+          String(job.summary || '').split('\n').forEach(function (line) {
+            var text = line.trim();
+            if (!text) return;
+            blocks.push(para(run(text.replace(/^[-•*]\s*/, ''), { size: 10 }),
+              { style: 'Bullet', numId: numId }));
+          });
+          numId += 1;
+        }
       });
     }
 
@@ -334,7 +429,7 @@
         var sub = [edu.school, edu.location].filter(function (v) { return v && v.trim(); }).join(' · ');
         if (sub) blocks.push(para(run(sub, { size: 9.5, colour: '#4B5363' }), { style: 'ItemSub' }));
         if (edu.details && edu.details.trim()) {
-          blocks.push(para(run(edu.details.trim(), { size: 10 }), { style: 'Body' }));
+          pushRichBlocks(blocks, edu.details.trim(), { size: 10, numBase: numId });
         }
       });
     }
@@ -373,11 +468,9 @@
         }
         blocks.push(para(runs, { style: 'ItemTitle', spacingBefore: 100 }));
 
-        String(item.description || '').split('\n').forEach(function (line) {
-          var text = line.trim();
-          if (!text) return;
-          blocks.push(para(run(text.replace(/^[-•*]\s*/, ''), { size: 10 }), { style: 'Body' }));
-        });
+        if (item.description && item.description.trim()) {
+          pushRichBlocks(blocks, item.description.trim(), { size: 10, numBase: numId });
+        }
       });
     }
 
@@ -408,6 +501,10 @@
     /* The header block is always pushed, so this can only fire if something
        upstream is broken. Hiding every section still leaves the name and contact
        details, which is a legitimate one-block document. */
+    /* Remember whether any numbered list was written, so numbering.xml only
+       carries the decimal abstractNum when something needs it. */
+    buildDocument.usedDecimalList = /w:numId w:val="(4[1-9]|[5-8][0-9])"/.test(blocks.join(''));
+
     if (!blocks.length) {
       throw new Error('Nothing to export — the resume is empty.');
     }
@@ -456,7 +553,8 @@
     '<w:rPr><w:color w:val="' + hex(accent) + '"/></w:rPr></w:style>' +
 '</w:styles>'; };
 
-  var NUMBERING = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+  function numberingXml(needDecimal) {
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
 '<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
   '<w:abstractNum w:abstractNumId="0">' +
     '<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/>' +
@@ -464,15 +562,31 @@
     '<w:pPr><w:ind w:left="360" w:hanging="180"/></w:pPr>' +
     '<w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/></w:rPr></w:lvl>' +
   '</w:abstractNum>' +
-  /* One num per list, so each role's bullets restart independently. */
+  /* Decimal sibling for numbered lists — emitted only when a numbered list
+     actually exists, so a resume without one produces the byte-identical package
+     it always did. Without it Word would draw a bullet for a "1." list, which is
+     the one thing a numbered list must not do. */
+  (needDecimal
+    ? '<w:abstractNum w:abstractNumId="1">' +
+        '<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/>' +
+        '<w:lvlText w:val="%1."/><w:lvlJc w:val="left"/>' +
+        '<w:pPr><w:ind w:left="360" w:hanging="180"/></w:pPr>' +
+        '<w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/></w:rPr></w:lvl>' +
+      '</w:abstractNum>'
+    : '') +
+  /* One num per list, so each list restarts its own numbering. */
   (function () {
     var out = '';
     for (var i = 1; i <= 40; i++) {
       out += '<w:num w:numId="' + i + '"><w:abstractNumId w:val="0"/></w:num>';
     }
+    for (var j = 41; needDecimal && j <= 80; j++) {
+      out += '<w:num w:numId="' + j + '"><w:abstractNumId w:val="1"/></w:num>';
+    }
     return out;
   })() +
 '</w:numbering>';
+  }
 
   var CONTENT_TYPES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
 '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
@@ -548,7 +662,7 @@
       { name: '_rels/.rels', data: utf8(ROOT_RELS) },
       { name: 'word/document.xml', data: utf8(DOCUMENT(buildDocument(state, accent), design)) },
       { name: 'word/styles.xml', data: utf8(STYLES(accent, design)) },
-      { name: 'word/numbering.xml', data: utf8(NUMBERING) },
+      { name: 'word/numbering.xml', data: utf8(numberingXml(buildDocument.usedDecimalList)) },
       { name: 'word/_rels/document.xml.rels', data: utf8(DOC_RELS) },
       { name: 'docProps/core.xml', data: utf8(coreProps(title)) }
     ];

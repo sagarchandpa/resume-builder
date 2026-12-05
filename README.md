@@ -40,6 +40,11 @@ Below 1020px the settings and actions wrap onto their own rows, and below 560px
   section) and **Compact** (dense, built to fit one page). Templates change
   presentation only — the same resume data drives every one, and all four export
   formats follow the selected template.
+- **Bold, italic, underline and lists** — a compact toolbar follows the field you
+  are editing and writes Markdown-style markers, so **bold**, _italic_,
+  __underline__, bullets and numbered lists all appear in the preview and in every
+  export while the stored resume stays plain text. Details in
+  [`docs/RICH-TEXT.md`](docs/RICH-TEXT.md).
 - **Hide any section** — the eye in a section header takes that section off the
   resume without touching its content. The card stays in the editor, dimmed but
   fully editable, and one click brings it back to its original position. Hidden
@@ -216,6 +221,7 @@ resume-builder/
 │   ├── export-png.js           PNG export (per page, 192 dpi)
 │   ├── export-pdf.js           PDF writer (no library)
 │   ├── export-docx.js          Word .docx writer (OOXML + minimal ZIP)
+│   ├── richtext.js             marker parser + inline formatting (no HTML in)
 │   └── export-ui.js            the Export resume buttons
 ├── tools/
 │   ├── serve.py                dev server (no-cache, correct MIME types)
@@ -230,6 +236,7 @@ resume-builder/
 │   ├── DESIGN-CUSTOMIZATION.md the Design panel: tokens, templates, Word mapping
 │   ├── SECTION-ORDERING.md     reordering sections: data model, DnD, key path
 │   ├── SECTION-VISIBILITY.md   hiding sections: data model, editor, exports
+│   ├── RICH-TEXT.md            markers, the parser, export map
 │   ├── SCROLLING.md            the viewport shell, both scroll boundaries,
 │   │                           scrollbar styling and its engine split
 │   ├── PREVIEW.md              full-screen preview: why a layer, copying the

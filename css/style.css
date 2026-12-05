@@ -1812,6 +1812,91 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 }
 .drag-grip:active { cursor: grabbing; }
 
+/* ---------- Rich-text formatting toolbar ----------
+   One floating bar, positioned above whichever rich field has focus, rather than
+   a toolbar under every textarea. `position: fixed` because it is placed with
+   viewport coordinates taken from getBoundingClientRect(). */
+.rt-toolbar {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+/* `hidden` must win over the flex display above, or the bar never hides. */
+.rt-toolbar[hidden] { display: none; }
+
+.rt-btn {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: none;
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color .12s, background .12s, border-color .12s;
+}
+.rt-btn:hover {
+  color: var(--ink);
+  border-color: var(--line);
+  background: var(--surface-2);
+}
+.rt-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.rt-btn.is-on {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.rt-bold      { font-weight: 700; }
+.rt-italic    { font-style: italic; }
+.rt-underline { text-decoration: underline; }
+
+.rt-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--line);
+}
+
+/* ---------- Rich content on the sheet ---------- */
+.res-bullets strong,
+.res-para strong { font-weight: 700; color: var(--paper-ink); }
+.res-bullets em,
+.res-para em { font-style: italic; }
+.res-bullets u,
+.res-para u { text-decoration: underline; text-underline-offset: 2px; }
+
+/* Numbered lists: the marker is real inline text (see js/richtext.js) so the SVG
+   walker captures it. The list keeps the same indent and rhythm as a bullet list
+   so the two line up in every template. */
+.res-bullets-num {
+  /* Same 16px as a bullet list, so a numbered list starts on the same vertical
+     line as the bullets above it. No negative text-indent for a hanging indent:
+     the SVG walker lays text out from the box's content edge, so a negative
+     indent would look right in the preview and wrong in every export. */
+  padding-left: 16px;
+  list-style: none;
+}
+.res-bullets-num .res-num {
+  color: var(--paper-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rt-btn { transition: none; }
+}
+
 /* ---------- Section visibility toggle ----------
    The eye sits beside the drag grip in the card header. It is a real <button>
    inside <summary>, so app.js stops the click from reaching the summary; without

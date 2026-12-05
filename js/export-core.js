@@ -208,6 +208,9 @@
       size: size,
       weight: parseInt(cs.fontWeight, 10) || 400,
       style: cs.fontStyle === 'italic' ? 'italic' : 'normal',
+      /* Computed, not the shorthand: `text-decoration` is a shorthand in older
+         engines and reads as "none" on the element itself in some cases. */
+      underline: (cs.textDecorationLine || '').indexOf('underline') !== -1,
       letterSpacing: cs.letterSpacing === 'normal' ? 0 : num(cs.letterSpacing),
       lineHeight: lineHeight,
       transform: transform,
@@ -377,8 +380,10 @@
         });
       }
 
-      /* Bullet marker for list items. */
-      if (display === 'list-item') {
+      /* Bullet marker for list items. A <ol> draws its number as ordinary inline
+         text instead (see .res-num), so it must not also get a circle — that is
+         why this checks the list style rather than just the display type. */
+      if (display === 'list-item' && cs.listStyleType !== 'decimal') {
         out.push({
           type: 'circle',
           cx: left - 9,
@@ -641,6 +646,7 @@
           ' font-size="' + round(spec.size) + '"' +
           ' font-weight="' + spec.weight + '"' +
           (spec.style === 'italic' ? ' font-style="italic"' : '') +
+          (spec.underline ? ' text-decoration="underline"' : '') +
           (spec.letterSpacing ? ' letter-spacing="' + round(spec.letterSpacing) + '"' : '') +
           ' fill="' + spec.colour + '">' +
           escapeXml(p.text) +

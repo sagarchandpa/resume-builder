@@ -10,6 +10,63 @@
 
 ---
 
+## v1.17 — rich text and bullet formatting
+
+Bold, italic, underline, bulleted lists and numbered lists in the four multiline
+fields, driven by a compact toolbar that follows the field being edited. The stored
+resume stays **plain text**: formatting is Markdown-style markers, so every existing
+save is already valid and no data migration exists to get wrong.
+
+| File | Status | What changed |
+| --- | --- | --- |
+| `js/richtext.js` | **added** | The marker parser: escapes first, then matches `**bold**`, `*italic*`/`_italic_`, `__underline__`, `- ` bullets and `1. ` numbered items, and emits only `<strong>`, `<em>`, `<u>`, `<ul>`, `<ol>`, `<li>` and `.res-num`. `linesAreBullets` reproduces the old one-bullet-per-line behaviour of experience highlights |
+| `js/app.js` | changed | `RICH_FIELDS` and `richHtml()`; the summary, highlights, education details and project description now render through the parser (the now-unused `toBullets()` was removed); a floating formatting toolbar with wrap/unwrap, list conversion and `Ctrl`/`Cmd`+B/I/U, all applied with `setRangeText()` so native undo and the existing `input` pipeline keep working |
+| `index.html` | changed | `js/richtext.js` loaded before `js/app.js` |
+| `css/style.css` | changed | `.rt-toolbar` and its buttons, including the `[hidden]` override the flex display needs; `.res-bullets strong/em/u` and paragraph equivalents; `.res-bullets-num` with the same 16px indent as bullets |
+| `js/export-core.js` | changed | `underline` added to the inline spec and to the SVG serialiser; the hardcoded bullet circle is skipped for `list-style-type: decimal`, because a numbered list draws its number as real text |
+| `js/export-docx.js` | changed | `runsFromHtml()` walks the parser's tags into `<w:b/>`, `<w:i/>`, `<w:u/>` runs; `pushRichBlocks()` emits all four rich fields as paragraphs and real lists; a decimal `abstractNum` emitted **only** when a numbered list exists |
+| `tests/regression.spec.js` | changed | New `rich text formatting` group of nine tests |
+| `tests/export.spec.js` | changed | New `rich text in exports` group of six tests |
+| `docs/RICH-TEXT.md` | added | The feature document |
+| `docs/README.md`, `docs/DOCUMENTATION.md`, `README.md` | changed | Index entries, function reference, feature bullet and project tree |
+| `CHANGELOG.md` | changed | This section |
+
+**Bold, italic and underline reached SVG for free.** `collectTokens()` already
+descended into inline children and `specOf()` already read `font-weight` and
+`font-style`, so `<strong>` and `<em>` were captured with no exporter change.
+Underline was the only missing piece. PDF and PNG rasterise the SVG, so all three
+followed from one serializer.
+
+**Numbered markers are real inline text, not `::marker`.** The vector walker
+captures ordinary text nodes; `::marker` would have been invisible to it, and the
+numbers would have vanished from SVG, PNG and PDF while still looking right in the
+preview.
+
+**Two bugs found by measurement:**
+
+- `runsFromHtml`'s predecessor re-scanned the raw text for asterisks, but by then
+  the parser had already converted them to `<strong>` — so Word received
+  `&lt;strong&gt;bold&lt;/strong&gt;` as literal text. Walking the parsed tags fixed
+  it and handles nesting correctly.
+- The decimal `abstractNum` was initially unconditional, which changed
+  `word/numbering.xml` for every resume. It is now emitted only when a numbered
+  list exists, so a plain export keeps its byte-identical package.
+
+**A false alarm worth recording:** the numbered list *looked* misaligned against
+the bullets, and measuring proved the markers sit at exactly the same x (delta
+0.0) — the visual gap was the number's own width. The padding was still matched to
+16px, but no negative `text-indent` was added: the SVG walker lays text out from the
+box's content edge, so a hanging indent would look right in the preview and wrong
+in every export.
+
+**Backward compatibility is measured, not asserted.** The new renderer was compared
+against the old one on ten inputs (empty, plain, multiline, prefixed, `•`/`*`
+prefixes, mixed, entities, leading and trailing blanks) — 10/10 byte-identical. The
+default export hashes for SVG, PNG, `word/document.xml` **and**
+`word/numbering.xml` are pinned as regression tests.
+
+---
+
 ## v1.16 — section visibility
 
 Every resume section can now be hidden from the resume without deleting anything.

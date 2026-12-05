@@ -100,7 +100,8 @@ resume-builder-agent-update-20261128-153508.zip
     ├── css/style.css
     ├── js/app.js
     ├── js/sample-data.js
-    ├── docs/*.png                     (14 screenshots)   ← NO dist/
+    ├── docs/*.md                      (the documentation)
+    ├── docs/images/*.png              (19 screenshots)   ← NO dist/
     ├── tools/serve.py
     ├── tools/build-preview.js
     ├── tools/package-project.py

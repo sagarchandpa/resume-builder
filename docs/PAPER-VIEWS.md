@@ -284,6 +284,6 @@ The glare control is cosmetic on screen and invisible in the artefact.
 | `css/style.css` | `--paper*` token palette on `.resume` (~589); three view blocks `.view-warm` / `.view-sepia` / `.view-night` (~626–670); every paper-internal literal (`#4b5363`, `#2b303a`, `#d8dee9`, `#c9cfda`, `#e3e8f1`, `#cfd6e2`, `#aab3c2`, `#444a56`) replaced with tokens; `.paper-controls` + `.segmented` styles (~241); `transition` on `.resume`; print reset now targets the view classes too (~918). |
 | `index.html` | Segmented paper control in `.preview-toolbar` (~145), with a live "export stays white" note. |
 | `js/app.js` | `PAPER_VIEW_KEY` / `PAPER_VIEWS` constants (23, 27); `paperView` in the in-memory state only (70); `normalize()` strips it from imports (90); class composition in `renderResume()` (~373); paper-view module — `setPaperView()` + button wiring (§8, ~745–790); boot restore + dark-OS auto-pairing (~865–885). |
-| `docs/paper-white.png` etc. | Four new screenshots, one per view. |
-| `docs/screenshot-paper-warm.png` | Light UI + warm paper (the glare use case). |
-| `docs/screenshot-paper-night.png` | Dark UI + night paper. |
+| `docs/images/paper-white.png` etc. | Four new screenshots, one per view. |
+| `docs/images/screenshot-paper-warm.png` | Light UI + warm paper (the glare use case). |
+| `docs/images/screenshot-paper-night.png` | Dark UI + night paper. |

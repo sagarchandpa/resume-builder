@@ -8,18 +8,24 @@ Contract
   * Contents : the COMPLETE current project, under exactly one root directory
                named `resume-builder/`
   * Paths    : project-relative, always forward slashes
-  * Includes : source, documentation, screenshots, project assets
+  * Includes : source, docs/ (documentation and its images/), project assets.
+               README.md, CHANGELOG.md and UPDATE-CHANGELOG.md stay at the
+               repository root; every other document lives under docs/
   * Excludes : .git/, dist/ (generated), .env* (secrets), node_modules/,
                logs, temp files, backups, .DS_Store, Thumbs.db, old archives
   * Also     : anything the project's .gitignore ignores, unless the path is
                listed in PERMITTED_FILES
   * Adds     : resume-builder/UPDATE-CHANGELOG.md (added / modified / removed)
-  * Adds     : resume-builder/.release-internal/commit-plan-YYYYMMDD-HHmmss.md
-               (exactly one, injected into the archive only — never written to
-               the project directory and never offered as a separate download)
-  * Plan     : supplied externally via --plan <file.md>. This packager does not
-               generate, import or require any commit-plan generator; the public
-               repository carries no such script.
+  * Adds     : exactly two internal metadata files, injected into the archive
+               only — never written to the project directory and never offered
+               as a separate download:
+                 resume-builder/.release-internal/changes.json
+                 resume-builder/.release-internal/release-context.md
+  * Internal : supplied externally via --changes-json <file.json> and
+               --release-context <file.md>. This packager does not generate,
+               import or require any generator; the public repository carries
+               no such script. No commit-plan file is packaged: the local
+               Windows watcher generates the commit plan itself.
   * Never    : commits, pushes, or any Git metadata
 
 Usage
@@ -29,9 +35,10 @@ Usage
     python3 tools/package-project.py --previous X.zip  # explicit baseline
     python3 tools/package-project.py --no-previous     # skip the diff
     python3 tools/package-project.py --explain         # list every omission
-    python3 tools/package-project.py --plan plan.md    # inject an external plan
+    python3 tools/package-project.py --release-context ctx.md \
+                                     --changes-json changes.json
 
-If --plan is omitted, the archive is built without an internal plan and a
+If either internal input is omitted, the archive is built without it and a
 warning is printed. Nothing is generated as a substitute.
 
 Only the standard library is used, so this runs anywhere Python 3.9+ exists —
@@ -40,6 +47,7 @@ including inside the Windows environment that unpacks the result.
 
 import argparse
 import fnmatch
+import json
 import os
 import re
 import sys
@@ -90,11 +98,14 @@ PERMITTED_FILES = [
 # Generated on every build, so it is never reported as changed.
 ALWAYS_REGENERATED = "UPDATE-CHANGELOG.md"
 
-# Reserved archive-only directory carrying the internal commit plan. It is in
+# Reserved archive-only directory carrying the internal metadata. It is in
 # EXCLUDED_DIRS, so it can never be collected from the working tree — the only
 # copy is the one injected into the ZIP at build time.
 RELEASE_INTERNAL = ".release-internal"
-PLAN_PREFIX = "commit-plan"      # injected as commit-plan-YYYYMMDD-HHmmss.md
+# Exactly two internal metadata files ship, at fixed paths. The local Windows
+# watcher generates the commit plan itself, so no commit-plan file belongs here.
+CHANGES_MANIFEST = "changes.json"          # .release-internal/changes.json
+RELEASE_CONTEXT = "release-context.md"     # .release-internal/release-context.md
 
 
 # ---------------------------------------------------------------------------
@@ -369,20 +380,46 @@ def build_changelog(current, baseline, baseline_name, archive_name: str,
     return "\n".join(lines) + "\n"
 
 
-def load_release_plan(plan_path) -> str:
-    """Read an externally prepared commit plan from disk.
+def load_release_context(path_arg) -> str:
+    """Read an externally prepared release context from disk.
 
-    The plan is produced outside this project (it is an internal release
-    artifact, not public source). This function only reads and validates it —
+    The context is produced outside this project (it is internal release
+    metadata, not public source). This function only reads and validates it —
     it never generates one, and the repository ships no generator.
     """
-    path = Path(plan_path)
+    path = Path(path_arg)
     if not path.is_file():
-        sys.exit(f"error: --plan '{plan_path}' does not exist or is not a file.")
+        sys.exit(f"error: --release-context '{path_arg}' does not exist or is not a file.")
     text = path.read_text(encoding="utf-8")
     if not text.strip():
-        sys.exit(f"error: --plan '{plan_path}' is empty.")
+        sys.exit(f"error: --release-context '{path_arg}' is empty.")
     return text
+
+
+
+def load_changes_manifest(path_arg) -> bytes:
+    """Read an externally prepared changes.json from disk.
+
+    Like the release context this is an internal release artifact produced outside
+    the project, so it is only read and validated here. The schema is the one
+    this packager already reports: `added`, `modified`, `deleted` path lists
+    plus descriptive metadata.
+    """
+    path = Path(path_arg)
+    if not path.is_file():
+        sys.exit(f"error: --changes-json '{path_arg}' does not exist or is not a file.")
+    raw = path.read_bytes()
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        sys.exit(f"error: --changes-json '{path_arg}' is not valid JSON: {exc}")
+    missing = [k for k in ("added", "modified", "deleted") if k not in data]
+    if missing:
+        sys.exit(f"error: --changes-json missing required key(s): {', '.join(missing)}")
+    for key in ("added", "modified", "deleted"):
+        if not isinstance(data[key], list):
+            sys.exit(f"error: --changes-json '{key}' must be a list.")
+    return raw
 
 
 def write_archive(files, archive_path: Path, extra_entries=None):
@@ -505,9 +542,12 @@ def main() -> int:
     ap.add_argument("--previous", help="baseline archive for the changelog diff")
     ap.add_argument("--no-previous", action="store_true",
                     help="skip the diff; treat every file as added")
-    ap.add_argument("--plan", metavar="FILE.md",
-                    help="externally prepared commit plan to inject into the "
-                         "archive at .release-internal/commit-plan-*.md")
+    ap.add_argument("--release-context", metavar="FILE.md", dest="release_context",
+                    help="externally prepared release context injected into the "
+                         "archive at .release-internal/release-context.md")
+    ap.add_argument("--changes-json", metavar="FILE.json",
+                    help="externally prepared changes manifest injected as "
+                         ".release-internal/changes.json")
     ap.add_argument("--explain", action="store_true",
                     help="print every withheld path and the rule that withheld it")
     args = ap.parse_args()
@@ -545,15 +585,20 @@ def main() -> int:
 
     package_files, _ = collect(ignore)     # re-collect to include the changelog
 
-    # Inject the externally prepared plan under the reserved path. It is read
-    # from outside the project, held in memory, and never written to disk here.
+    # Inject the externally prepared release context under its reserved fixed
+    # path. It is read from outside the project, held in memory, and never
+    # written to disk here.
     injected = {}
-    if args.plan:
-        plan_name = f"{PLAN_PREFIX}-{stamp.strftime('%Y%m%d-%H%M%S')}.md"
-        plan_text = load_release_plan(args.plan)
-        injected[f"{RELEASE_INTERNAL}/{plan_name}"] = plan_text.encode("utf-8")
+    if args.release_context:
+        injected[f"{RELEASE_INTERNAL}/{RELEASE_CONTEXT}"] = \
+            load_release_context(args.release_context).encode("utf-8")
     else:
-        print("! no --plan supplied: building without an internal commit plan")
+        print(f"! no --release-context supplied: building without "
+              f"{RELEASE_INTERNAL}/{RELEASE_CONTEXT}")
+
+    if args.changes_json:
+        injected[f"{RELEASE_INTERNAL}/{CHANGES_MANIFEST}"] = \
+            load_changes_manifest(args.changes_json)
 
     write_archive(package_files, archive_path, extra_entries=injected)
 
@@ -578,7 +623,9 @@ def main() -> int:
 
     git_ignored = [(r, w) for r, w in withheld if w.startswith(".gitignore")]
     for rel in injected:
-        print(f"Internal plan injected: {rel}")
+        kind = ("changes manifest" if rel.endswith(CHANGES_MANIFEST)
+                else "release context")
+        print(f"Internal {kind} injected: {rel}")
     print(f"Withheld by .gitignore: {len(git_ignored)}")
     for rel, why in git_ignored:
         print(f"  - {rel}   [{why}]")

@@ -246,5 +246,5 @@ for `sessionStorage` in `setTheme()`; the theme then resets when the tab closes.
 | `index.html` | Inline anti-flash theme script in `<head>` (11–21); toggle button in the top bar (53–58). |
 | `css/style.css` | New UI tokens (21–41); dark palette block (44–72); `.theme-toggle` styles + transitions (240–270); paper accent isolation + `color-scheme` (505–513); responsive tweak (736); print guards (757–773). Hardcoded colours (`#f0c9c6`, `#fdf3f2`, `#a7b0c0`, `rgba(255,255,255,.92)`, `#34a853`, `#f0a500`, `#fff`) replaced with tokens. |
 | `js/app.js` | `THEME_KEY` (22); `--resume-accent` in `renderResume()` (355–357); theme module — `THEME_META`, `currentTheme`, `syncThemeToggle`, `setTheme`, `toggleTheme`, click + keyboard handlers, OS listener (726–785); boot call (795). |
-| `docs/screenshot-dark.png` | New: dark mode screenshot. |
-| `docs/screenshot-mobile-dark.png` | New: dark mode at 420 px. |
+| `docs/images/screenshot-dark.png` | New: dark mode screenshot. |
+| `docs/images/screenshot-mobile-dark.png` | New: dark mode at 420 px. |

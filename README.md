@@ -4,16 +4,16 @@ A resume builder that runs entirely in the browser. You fill in a form on the
 left and a print-ready A4 resume updates live on the right. No backend, no build
 step, no runtime dependencies — plain **HTML, CSS and vanilla JavaScript**.
 
-![Resume Builder — dark mode with the night paper](docs/screenshot-dark.png)
+![Resume Builder — dark mode with the night paper](docs/images/screenshot-dark.png)
 
-![Resume Builder — light mode, form and live preview](docs/screenshot.png)
+![Resume Builder — light mode, form and live preview](docs/images/screenshot.png)
 
 The header groups the product identity, document settings and application
 actions into three distinct areas:
 
 | Light | Dark |
 | --- | --- |
-| ![Header, light](docs/header-light.png) | ![Header, dark](docs/header-dark.png) |
+| ![Header, light](docs/images/header-light.png) | ![Header, dark](docs/images/header-dark.png) |
 
 The brand mark is an inline SVG document sheet with a folded corner — vector, no
 external assets, legible from 30px up. `Download PDF` is the primary action;
@@ -44,7 +44,7 @@ Below 1020px the settings and actions wrap onto their own rows, and below 560px
   press ↑ / ↓, to arrange Summary, Experience, Education, Skills and Projects in any
   order. The order is stored with the resume, applies to every template, and carries
   through to the Word export. Personal details stays pinned at the top.
-  Details in [`SECTION-ORDERING.md`](SECTION-ORDERING.md).
+  Details in [`SECTION-ORDERING.md`](docs/SECTION-ORDERING.md).
 - **Custom accent colours** — a colour picker drives the template's highlight
   colour. The choice is stored with the resume, not with the interface theme.
 - **Repeatable sections** — add or remove any number of work experience,
@@ -53,20 +53,20 @@ Below 1020px the settings and actions wrap onto their own rows, and below 560px
   seven professional palettes plus any custom accent, line spacing, section and
   content spacing, and page margin. Every control updates the preview immediately,
   the settings are saved with the resume, and all four export formats follow them.
-  **Reset design** puts everything back. See [`DESIGN-CUSTOMIZATION.md`](DESIGN-CUSTOMIZATION.md).
+  **Reset design** puts everything back. See [`DESIGN-CUSTOMIZATION.md`](docs/DESIGN-CUSTOMIZATION.md).
 - **Full-screen preview** — a **Preview** button (or the `P` key) opens the resume at
   real A4 size over the current window, with no new tab and no popup. Esc, the ✕ or
   a click outside closes it; there is a Download PDF button inside it too.
-  Details in [`PREVIEW.md`](PREVIEW.md).
+  Details in [`PREVIEW.md`](docs/PREVIEW.md).
 - **Independent panel scrolling** — the editor and the resume preview each scroll
   on their own inside a viewport-height shell, so reading a long resume never moves
   the form and editing a long form never moves the sheet. Scrollbars are a custom
   slim style that follows the light and dark palettes. Below 900 px the app hands
   scrolling back to the page and the panels stack.
-  Details in [`SCROLLING.md`](SCROLLING.md).
+  Details in [`SCROLLING.md`](docs/SCROLLING.md).
 - **Dark mode** — a top-bar switch with a full dark palette. Follows the OS
   preference until you choose explicitly, then remembers your choice.
-  `Ctrl/Cmd + Shift + D` toggles it. See [`DARK-MODE.md`](DARK-MODE.md).
+  `Ctrl/Cmd + Shift + D` toggles it. See [`DARK-MODE.md`](docs/DARK-MODE.md).
 - **Auto-save using `localStorage`** — the resume is written to the browser
   after a short debounce, so closing the tab or refreshing loses nothing.
   `Ctrl/Cmd + S` forces an immediate save.
@@ -125,7 +125,7 @@ How the views behave:
   preview-only; the export always uses the accent exactly as chosen.
 
 Technical details, the token structure, the export-reset mechanism and how to add
-a fifth view are in [`PAPER-VIEWS.md`](PAPER-VIEWS.md).
+a fifth view are in [`PAPER-VIEWS.md`](docs/PAPER-VIEWS.md).
 
 ### Project packaging
 
@@ -135,7 +135,7 @@ a fifth view are in [`PAPER-VIEWS.md`](PAPER-VIEWS.md).
   the newest archive.
 - **[`tools/package-project.py`](tools/package-project.py)** — the packaging
   utility. Standard library only, so it runs anywhere Python 3.9+ exists.
-- **[`PACKAGING.md`](PACKAGING.md)** — the packaging contract, exclusion rules,
+- **[`PACKAGING.md`](docs/PACKAGING.md)** — the packaging contract, exclusion rules,
   verification results and PowerShell importer notes.
 - **Full-project ZIP download** — one archive containing the complete project.
 - **Required ZIP naming convention** —
@@ -218,27 +218,29 @@ resume-builder/
 │   └── package-project.py      builds the Full Project ZIP (see PACKAGING.md)
 ├── dist/                       generated, git-ignored, NOT packaged
 │   └── resume-builder.html     single-file build
-├── docs/                       19 screenshots used by these documents
+├── docs/                       all documentation lives here
+│   ├── README.md               index of these documents; read it first
+│   ├── DOCUMENTATION.md        data model, function reference, export pipeline,
+│   │                           extension guide (+ how to add a format)
+│   ├── DESIGN-CUSTOMIZATION.md the Design panel: tokens, templates, Word mapping
+│   ├── SECTION-ORDERING.md     reordering sections: data model, DnD, key path
+│   ├── SCROLLING.md            the viewport shell, both scroll boundaries,
+│   │                           scrollbar styling and its engine split
+│   ├── PREVIEW.md              full-screen preview: why a layer, copying the
+│   │                           sheet, focus handling, print safety
+│   ├── DARK-MODE.md            dark mode: how it works, change map
+│   ├── PAPER-VIEWS.md          paper views: tokens, export guarantee, tests
+│   ├── EXPORTS.md              the four export formats: how they work, limits
+│   ├── PACKAGING.md            Full Project ZIP contract
+│   ├── PROJECT_REPORT.md       aims, design decisions, testing, conclusions
+│   └── images/                 19 screenshots used by these documents
 ├── downloads/                  generated release ZIPs (git-ignored)
 ├── downloads.html              download page for the packaged releases
 ├── README.md                   this file
 ├── CHANGELOG.md                release history and what to replace
 ├── UPDATE-CHANGELOG.md         generated per ZIP: added / modified / removed
-├── DOCUMENTATION.md            data model, function reference, export pipeline,
-│                               extension guide (+ how to add a format)
-├── DARK-MODE.md                dark mode: how it works, change map
-├── PAPER-VIEWS.md              paper views: tokens, export guarantee, tests
-├── EXPORTS.md                  the four export formats: how they work, limits
-├── DESIGN-CUSTOMIZATION.md     the Design panel: tokens, templates, Word mapping
-├── SECTION-ORDERING.md         reordering sections: data model, DnD, key path
-├── SCROLLING.md                the viewport shell, both scroll boundaries,
-│                               scrollbar styling and its engine split
-├── PREVIEW.md                  full-screen preview: why a layer, copying the
-│                               sheet, focus handling, print safety
-├── PACKAGING.md                Full Project ZIP contract
 ├── LICENSE                     MIT License
 ├── tests/                      Playwright export + regression tests (dev only)
-├── PROJECT_REPORT.md           aims, design decisions, testing, conclusions
 └── .gitignore
 ```
 
@@ -319,7 +321,7 @@ Being explicit about what has and has not been checked:
 - Print output: each template produces a single A4 page for the sample, and
   paginates correctly for a deliberately long resume.
 - Packaging: archive structure, exclusions and naming convention (see
-  [`PACKAGING.md`](PACKAGING.md) §6).
+  [`PACKAGING.md`](docs/PACKAGING.md) §6).
 
 **Deferred / not performed:**
 
@@ -353,7 +355,7 @@ between blocks.
 
 **Add a whole new section** (e.g. Certifications) — register it in the `SECTIONS`
 object in `app.js`, add a `renderX()` function, and call it from `renderResume()`.
-[`DOCUMENTATION.md`](DOCUMENTATION.md) walks through it.
+[`DOCUMENTATION.md`](docs/DOCUMENTATION.md) walks through it.
 
 **Change the sample resume** — edit `js/sample-data.js`; it is plain data with no
 logic.
@@ -364,7 +366,7 @@ logic.
 **Retune the paper or add a paper view** — the sheet's colours are the `--paper*`
 tokens on `.resume`; each view is a short override block. Register the new name
 in `PAPER_VIEWS`, add a button, and add it to the print reset selector. Full steps
-in [`PAPER-VIEWS.md`](PAPER-VIEWS.md) §5.
+in [`PAPER-VIEWS.md`](docs/PAPER-VIEWS.md) §5.
 
 ---
 
@@ -389,7 +391,7 @@ is provided as is, without warranty of any kind.
 
 ## Ideas for the next version
 
-- A third interface theme (pure-black OLED) — [`DARK-MODE.md`](DARK-MODE.md) §6
+- A third interface theme (pure-black OLED) — [`DARK-MODE.md`](docs/DARK-MODE.md) §6
   explains the steps.
 - Drag-and-drop reordering of experience items.
 - A skills tag input instead of comma-separated text.

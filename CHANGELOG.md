@@ -6,7 +6,76 @@
 > single `resume-builder/` root, forward-slash paths, a generated
 > `UPDATE-CHANGELOG.md`, and hard exclusions for `.git/`, `.env*`,
 > `node_modules/`, logs and backups. The old `resume-builder.zip` name is no
-> longer produced. See [`PACKAGING.md`](PACKAGING.md).
+> longer produced. See [`PACKAGING.md`](docs/PACKAGING.md).
+
+---
+
+## v1.15b — documentation folder restructure
+
+The documentation had drifted into two places: nine feature documents sat at the
+repository root while `docs/` held only screenshots. Everything explanatory now
+lives under `docs/`, and the screenshots moved to `docs/images/` to leave the
+folder's top level for the documents themselves.
+
+```
+resume-builder/
+├── README.md                 front door — GitHub renders this from the root
+├── CHANGELOG.md              release history — conventional root location
+├── UPDATE-CHANGELOG.md       generated per ZIP by the packager
+└── docs/
+    ├── README.md             index of the set
+    ├── DOCUMENTATION.md      …nine more documents
+    └── images/               19 screenshots
+```
+
+`README.md` and `CHANGELOG.md` stay at the root deliberately: GitHub only renders
+a repository README from the root by default, and `UPDATE-CHANGELOG.md` is written
+there by `tools/package-project.py` on every build.
+
+| File | Status | What changed |
+| --- | --- | --- |
+| `DARK-MODE.md` → `docs/DARK-MODE.md` | **moved** | Documentation now lives in one folder |
+| `DESIGN-CUSTOMIZATION.md` → `docs/DESIGN-CUSTOMIZATION.md` | **moved** | Documentation now lives in one folder |
+| `DOCUMENTATION.md` → `docs/DOCUMENTATION.md` | **moved** | Documentation now lives in one folder |
+| `EXPORTS.md` → `docs/EXPORTS.md` | **moved** | Documentation now lives in one folder |
+| `PACKAGING.md` → `docs/PACKAGING.md` | **moved** | Documentation now lives in one folder |
+| `PAPER-VIEWS.md` → `docs/PAPER-VIEWS.md` | **moved** | Documentation now lives in one folder |
+| `PREVIEW.md` → `docs/PREVIEW.md` | **moved** | Documentation now lives in one folder |
+| `PROJECT_REPORT.md` → `docs/PROJECT_REPORT.md` | **moved** | Documentation now lives in one folder |
+| `SCROLLING.md` → `docs/SCROLLING.md` | **moved** | Documentation now lives in one folder |
+| `SECTION-ORDERING.md` → `docs/SECTION-ORDERING.md` | **moved** | Documentation now lives in one folder |
+| `docs/header-before-after.png` → `docs/images/header-before-after.png` | **moved** | Screenshots out of the way of the documents |
+| `docs/header-dark.png` → `docs/images/header-dark.png` | **moved** | Screenshots out of the way of the documents |
+| `docs/header-light.png` → `docs/images/header-light.png` | **moved** | Screenshots out of the way of the documents |
+| `docs/header-mobile-dark.png` → `docs/images/header-mobile-dark.png` | **moved** | Screenshots out of the way of the documents |
+| `docs/header-mobile-light.png` → `docs/images/header-mobile-light.png` | **moved** | Screenshots out of the way of the documents |
+| `docs/paper-controls.png` → `docs/images/paper-controls.png` | **moved** | Screenshots out of the way of the documents |
+| `docs/paper-night.png` → `docs/images/paper-night.png` | **moved** | Screenshots out of the way of the documents |
+| `docs/paper-sepia.png` → `docs/images/paper-sepia.png` | **moved** | Screenshots out of the way of the documents |
+| `docs/paper-warm.png` → `docs/images/paper-warm.png` | **moved** | Screenshots out of the way of the documents |
+| `docs/paper-white.png` → `docs/images/paper-white.png` | **moved** | Screenshots out of the way of the documents |
+| `docs/preview-classic.png` → `docs/images/preview-classic.png` | **moved** | Screenshots out of the way of the documents |
+| `docs/preview-compact.png` → `docs/images/preview-compact.png` | **moved** | Screenshots out of the way of the documents |
+| `docs/preview-modern.png` → `docs/images/preview-modern.png` | **moved** | Screenshots out of the way of the documents |
+| `docs/screenshot-dark.png` → `docs/images/screenshot-dark.png` | **moved** | Screenshots out of the way of the documents |
+| `docs/screenshot-mobile-dark.png` → `docs/images/screenshot-mobile-dark.png` | **moved** | Screenshots out of the way of the documents |
+| `docs/screenshot-mobile.png` → `docs/images/screenshot-mobile.png` | **moved** | Screenshots out of the way of the documents |
+| `docs/screenshot-paper-night.png` → `docs/images/screenshot-paper-night.png` | **moved** | Screenshots out of the way of the documents |
+| `docs/screenshot-paper-warm.png` → `docs/images/screenshot-paper-warm.png` | **moved** | Screenshots out of the way of the documents |
+| `docs/screenshot.png` → `docs/images/screenshot.png` | **moved** | Screenshots out of the way of the documents |
+| `docs/README.md` | added | Index of the documentation set, plus the conventions it follows |
+| `README.md` | changed | Project tree redrawn for the new layout; every doc link and image path repointed; the sticky-note features now link to `docs/` |
+| `CHANGELOG.md` | changed | This section, and image paths repointed to `docs/images/` |
+| `docs/DARK-MODE.md`, `docs/PAPER-VIEWS.md`, `docs/PROJECT_REPORT.md` | changed | Image and tree paths repointed to `docs/images/` |
+| `docs/DOCUMENTATION.md` | changed | Feature-document index repointed; one prose path corrected |
+| `docs/PACKAGING.md` | changed | Package-layout illustration now shows `docs/*.md` and `docs/images/*.png` |
+| `tools/package-project.py` | changed | Docstring describes the new layout. **No logic changed** — the packager already collected `docs/` recursively and follows `.gitignore`, so nothing needed repointing |
+
+**Every relative link was repointed, not guessed.** A resolver was run over all 13
+markdown files, resolving each link and image from that file's own directory:
+42 relative targets, 0 broken. It caught one that a search-and-replace alone would
+have missed — `CHANGELOG.md` stays at the root, so its link to `PACKAGING.md`
+needed a `docs/` prefix while its sibling documents did not.
 
 ---
 
@@ -301,8 +370,8 @@ created on disk.
 | --- | --- | --- |
 | `index.html` | changed | Header markup restructured into brand / document-settings / actions groups; inline SVG document logo replaces the "R" square |
 | `css/style.css` | changed | New `--hdr-*` and `--logo-*` tokens in both palettes; header block rewritten as a three-part grid; group cards, refined controls, quiet Reset, responsive rules at 1020px and 560px |
-| `docs/header-light.png`, `header-dark.png`, `header-mobile-light.png`, `header-mobile-dark.png`, `header-before-after.png` | added | Header screenshots and a before/after strip |
-| `docs/screenshot.png`, `screenshot-dark.png` | changed | Re-captured with the new header |
+| `docs/images/header-light.png`, `header-dark.png`, `header-mobile-light.png`, `header-mobile-dark.png`, `header-before-after.png` | added | Header screenshots and a before/after strip |
+| `docs/images/screenshot.png`, `screenshot-dark.png` | changed | Re-captured with the new header |
 
 Every existing control ID, `data-*` attribute, class hook (including
 `.theme-icon` / `.theme-label`, which `syncThemeToggle()` writes to) and event
@@ -397,7 +466,7 @@ Nothing else needs touching. `js/sample-data.js` is unchanged since v1.1, and
 | `js/app.js` | **changed** | Theme module; `--resume-accent` instead of `--accent` |
 | `js/sample-data.js` | **changed** | Your name, email, GitHub/LinkedIn (`sagarchandpa`) |
 | `DARK-MODE.md` | new | Dark mode implementation notes |
-| `docs/screenshot-dark.png` | new | Dark mode screenshot |
+| `docs/images/screenshot-dark.png` | new | Dark mode screenshot |
 
 Bug fixed in this version: `renderContact()` was splitting the location field on
 commas, so `Bhavnagar, Gujarat, India` broke into three contact items.

@@ -361,7 +361,7 @@ resume-builder/
 ├── js/sample-data.js
 ├── tools/serve.py
 ├── tools/build-preview.js
-├── docs/                       (screenshots, light and dark)
+├── docs/                       (documentation + images/, light and dark)
 ├── README.md
 ├── DOCUMENTATION.md
 ├── DARK-MODE.md                dark mode implementation notes

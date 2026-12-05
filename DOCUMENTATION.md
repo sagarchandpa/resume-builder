@@ -43,6 +43,9 @@ Two-column shell inside a viewport-height body:
 - `.preview-panel` — `.preview-toolbar` and `.template-picker` (both pinned), then
   `.paper-wrap` holding `<article id="resume" class="resume template-classic">`,
   the element whose `innerHTML` is replaced on every render.
+- `.preview-overlay` — a `hidden` fixed layer after `</main>` holding
+  `#preview-resume`, an empty sheet that `js/app.js` fills each time the overlay
+  opens. It is not part of the two-column layout.
 - `.topbar` also holds `#theme-toggle`, the dark mode switch, and an inline
   script in `<head>` that applies the saved theme before first paint.
 
@@ -124,6 +127,20 @@ Rules worth preserving:
 - **`@media print` undoes all of it** (`body { display: block; overflow: visible }`,
   `.paper-wrap { overflow: visible }`), and the ≤900 px block resets it to a single
   natural page scroll with the panels stacked and at auto height.
+
+### Preview overlay
+
+`#btn-preview` (and the `P` key, suppressed while typing in a field) shows the sheet
+at real A4 size in the same window.
+
+- It is a fixed layer inside the page, **not** `window.open` — popups are blocked by
+  default and a layer keeps the editor one keystroke away.
+- The sheet is **copied**, not moved: `className`, inline `style` and `innerHTML` are
+  transferred from `#resume`, so the overlay cannot drift from the live preview, and
+  the vector exporters (which measure `#resume`) are unaffected. `zoom` is forced
+  back to `1` so the copy is true A4 rather than the panel's responsive scale.
+- Closing restores focus to whatever opened it. `.preview-overlay` is in the
+  `@media print` hide-list, so printing with it open still emits exactly one resume.
 
 ### Scrollbars
 
@@ -286,6 +303,7 @@ The app uses two keys:
 | `renderSection(key)` | Rebuilds one form list (experience / education / skills / projects). |
 | `renderAllSections()` | All four. |
 | `syncFormFromState()` | Pushes state into every `[data-path]` input plus template and accent selects. Used on boot, Load sample, Import, Reset. |
+| `initPreview()` | Owns the full-screen preview: copies `#resume` into `#preview-resume` on open, handles Esc / backdrop / ✕, keeps Tab inside the dialog, and binds the `P` shortcut. |
 | `syncSectionOrderToDom()` | Puts the form cards in `state.sectionOrder`, and does nothing when they already match so focus is not lost. |
 | `moveSection(key, delta)` | Moves one section by one place. Used by the ↑ / ↓ keyboard path on the drag grip. |
 | `updateCounters()` | Updates the "N / 400 characters" hint under Summary. |

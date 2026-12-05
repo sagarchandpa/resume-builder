@@ -48,6 +48,9 @@ Below 1020px the settings and actions wrap onto their own rows, and below 560px
   colour. The choice is stored with the resume, not with the interface theme.
 - **Repeatable sections** — add or remove any number of work experience,
   education, skill groups and projects. Each entry can be deleted individually.
+- **Full-screen preview** — a **Preview** button (or the `P` key) opens the resume at
+  real A4 size over the current window, with no new tab and no popup. Esc, the ✕ or
+  a click outside closes it; there is a Download PDF button inside it too.
 - **Independent panel scrolling** — the editor and the resume preview each scroll
   on their own inside a viewport-height shell, so reading a long resume never moves
   the form and editing a long form never moves the sheet. Scrollbars are a custom

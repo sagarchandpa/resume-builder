@@ -10,6 +10,29 @@
 
 ---
 
+## v1.14 — full-screen preview
+
+A **Preview** button in the top bar shows the resume at real A4 size in the same
+window. No new tab, no popup window, nothing downloaded.
+
+| File | Status | What changed |
+| --- | --- | --- |
+| `index.html` | changed | `#btn-preview` in the header actions, and a `.preview-overlay` layer before the scripts: a backdrop, a `role="dialog"` panel with a title/note/actions bar, and a `.pov-scroll` area holding an empty `#preview-resume` article |
+| `js/app.js` | changed | New `initPreview()` module. On open it copies `#resume` — class, inline accent and innerHTML — into the overlay, so the sheet can never drift from the live preview. Esc, `[data-preview-close]` (backdrop and ✕) and the focus-trap are handled here, plus a `P` shortcut that stays inert while typing in a field |
+| `css/style.css` | changed | `1c. Preview overlay` block: fixed full-window layer above the sticky topbar, dialog capped at the viewport height with the sheet scrolling inside it, and the copied sheet forced back to `zoom: 1` so it is true A4. The overlay's scroll area joins the shared scrollbar rules. A near-full-screen layout under 560px, and `.preview-overlay` added to the print hide-list |
+| `tests/regression.spec.js` | changed | New `preview overlay` group: it opens without navigating, a second window or a download; it reflects the selected template and current edits; it closes three ways with focus restored; and printing with it open still emits one resume |
+| `README.md` | changed | Preview feature bullet |
+| `CHANGELOG.md` | changed | This section |
+| `DOCUMENTATION.md` | changed | The overlay documented in the file map and the function reference |
+
+Why a layer and not `window.open`: a popup is blocked by default in most browsers,
+and an in-page layer keeps the editor one keystroke away. The overlay is a *copy* of
+the sheet rather than a moved node, so the live preview and the vector exporters —
+which measure `#resume` directly — are untouched. PDF, SVG and PNG output is
+byte-identical to the previous build.
+
+---
+
 ## v1.13 — custom scrollbars and independent panel scrolling
 
 The editor and the preview now scroll independently inside a viewport-height shell,

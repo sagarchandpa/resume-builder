@@ -86,6 +86,8 @@
     <div class="hdr-group hdr-actions" role="group" aria-label="Application actions">
       <button type="button" class="btn ghost hdr-btn" id="btn-sample">Load sample</button>
       <button type="button" class="btn ghost hdr-btn hdr-btn--quiet" id="btn-reset">Reset</button>
+      <button type="button" class="btn ghost hdr-btn" id="btn-preview"
+              aria-haspopup="dialog" title="Preview the resume full screen (P)">Preview</button>
       <button type="button" class="btn primary hdr-btn hdr-btn--primary" id="btn-print">Download PDF</button>
 
       <span class="hdr-sep" aria-hidden="true"></span>
@@ -319,6 +321,31 @@
     </section>
 
   </main>
+
+  <!-- ================= PREVIEW OVERLAY =================
+       Fills the window with the resume sheet at real A4 size without leaving the
+       page. The article is empty here: js/app.js copies the rendered sheet into
+       it each time the overlay opens. `hidden` keeps it out of the tab order and
+       out of @media print. -->
+  <div class="preview-overlay" id="preview-overlay" hidden>
+    <div class="pov-backdrop" data-preview-close aria-hidden="true"></div>
+
+    <div class="pov-dialog" role="dialog" aria-modal="true" aria-labelledby="pov-title">
+      <header class="pov-bar">
+        <h2 class="pov-title" id="pov-title">Resume preview</h2>
+        <p class="pov-note">Exact A4 size &middot; this is what prints and exports</p>
+        <div class="pov-actions">
+          <button type="button" class="btn ghost small" id="pov-print">Download PDF</button>
+          <button type="button" class="btn ghost small pov-close" data-preview-close
+                  aria-label="Close preview" title="Close (Esc)">&#10005;</button>
+        </div>
+      </header>
+
+      <div class="pov-scroll" tabindex="0" aria-label="Resume sheet">
+        <article id="preview-resume" class="resume template-classic"><!-- filled by js/app.js --></article>
+      </div>
+    </div>
+  </div>
 
   <script src="js/sample-data.js"></script>
   <script src="js/export-file.js"></script>

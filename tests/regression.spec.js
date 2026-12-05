@@ -250,6 +250,111 @@ test.describe('editor', () => {
   });
 });
 
+test.describe('preview overlay', () => {
+  test('opens in the same window without navigating or downloading', async ({ page, context }) => {
+    await openWithSample(page);
+    const urlBefore = page.url();
+    const pagesBefore = context.pages().length;
+    const downloads = [];
+    page.on('download', d => downloads.push(d.suggestedFilename()));
+
+    await page.click('#btn-preview');
+    await page.waitForTimeout(400);
+
+    expect(page.url(), 'the preview must not navigate').toBe(urlBefore);
+    expect(context.pages().length, 'the preview must not open a window').toBe(pagesBefore);
+    expect(downloads, 'the preview must not download anything').toEqual([]);
+
+    const s = await page.evaluate(() => {
+      const sheet = document.getElementById('preview-resume');
+      const r = sheet.getBoundingClientRect();
+      return {
+        open: !document.getElementById('preview-overlay').hasAttribute('hidden'),
+        width: Math.round(r.width),
+        sections: sheet.querySelectorAll('.res-section').length,
+        name: (sheet.querySelector('.res-name') || {}).textContent,
+        template: sheet.className
+      };
+    });
+    console.log('overlay ->', JSON.stringify(s));
+    expect(s.open).toBe(true);
+    /* True A4 width, not the responsive zoom of the preview panel. */
+    expect(s.width).toBe(794);
+    expect(s.sections).toBe(5);
+    expect(s.name).toBe('Sagar Chandpa');
+    expect(s.template).toContain('template-');
+  });
+
+  test('reflects the selected template and the current edits', async ({ page }) => {
+    await openWithSample(page);
+    await page.selectOption('#template-select', 'creative');
+    await page.waitForTimeout(200);
+    await page.fill('input[data-path="personal.fullName"]', 'Preview Check');
+    await page.waitForTimeout(400);
+
+    await page.click('#btn-preview');
+    await page.waitForTimeout(400);
+    const s = await page.evaluate(() => {
+      const sheet = document.getElementById('preview-resume');
+      return { template: sheet.className, name: (sheet.querySelector('.res-name') || {}).textContent };
+    });
+    console.log('overlay reflects ->', JSON.stringify(s));
+    expect(s.template).toContain('template-creative');
+    expect(s.name).toBe('Preview Check');
+  });
+
+  test('closes with Esc, the close button and the backdrop', async ({ page }) => {
+    await openWithSample(page);
+    const isOpen = () => page.evaluate(() =>
+      !document.getElementById('preview-overlay').hasAttribute('hidden'));
+
+    /* Esc */
+    await page.click('#btn-preview');
+    await page.waitForTimeout(250);
+    expect(await isOpen()).toBe(true);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(250);
+    expect(await isOpen()).toBe(false);
+    /* focus returns to the button that opened it */
+    expect(await page.evaluate(() => document.activeElement.id)).toBe('btn-preview');
+
+    /* the close button */
+    await page.click('#btn-preview');
+    await page.waitForTimeout(250);
+    await page.click('.pov-close');
+    await page.waitForTimeout(250);
+    expect(await isOpen()).toBe(false);
+
+    /* the backdrop */
+    await page.click('#btn-preview');
+    await page.waitForTimeout(250);
+    await page.mouse.click(30, 450);
+    await page.waitForTimeout(250);
+    expect(await isOpen()).toBe(false);
+
+    /* and the app is fully restored */
+    expect(await page.evaluate(() => document.body.className)).toBe('');
+  });
+
+  test('printing with the overlay open still emits one resume', async ({ page }) => {
+    await openWithSample(page);
+    await page.click('#btn-preview');
+    await page.waitForTimeout(300);
+    await page.emulateMedia({ media: 'print' });
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(() => ({
+      overlay: getComputedStyle(document.getElementById('preview-overlay')).display,
+      sheets: Array.prototype.filter.call(document.querySelectorAll('.resume'),
+        el => getComputedStyle(el).display !== 'none' &&
+              !el.closest('.preview-overlay') &&
+              el.getBoundingClientRect().height > 0).length
+    }));
+    console.log('print with overlay open ->', JSON.stringify(r));
+    expect(r.overlay).toBe('none');
+    expect(r.sheets).toBe(1);
+  });
+});
+
 test.describe('scrolling', () => {
   const geo = (page) => page.evaluate(() => {
     const q = (sel) => document.querySelector(sel);

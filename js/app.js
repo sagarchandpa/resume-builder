@@ -1095,6 +1095,123 @@
   } catch (err) { /* ignore */ }
 
   /* ------------------------------------------------------------------------
+     11b. Preview overlay
+
+     Shows the resume at real A4 size in the same window. The sheet is copied
+     from the already-rendered #resume, so the overlay can never drift from the
+     preview: it is the same nodes, same template class, same inline accent.
+
+     Deliberately not a new window or tab — that is a popup, gets blocked, and
+     leaves the app behind. This is a fixed layer inside the page.
+
+     A copy rather than moving the real sheet keeps the live preview intact and
+     avoids any re-measure when the overlay closes (the vector exporters measure
+     #resume directly).
+     ------------------------------------------------------------------------ */
+  (function initPreview() {
+    var overlay = document.getElementById('preview-overlay');
+    var btn = document.getElementById('btn-preview');
+    var source = els.resume;
+    var target = document.getElementById('preview-resume');
+    var printBtn = document.getElementById('pov-print');
+    var scroller = overlay && overlay.querySelector('.pov-scroll');
+    if (!overlay || !btn || !source || !target) return;
+
+    var lastFocused = null;
+
+    function isOpen() {
+      return !overlay.hasAttribute('hidden');
+    }
+
+    function open() {
+      /* Mirror the live sheet exactly, including the template class and the
+         paper view, then strip the screen-only view so the overlay always
+         shows the printable paper. */
+      target.className = source.className;
+      target.style.cssText = source.style.cssText;
+      target.innerHTML = source.innerHTML;
+
+      lastFocused = document.activeElement;
+      overlay.removeAttribute('hidden');
+      document.body.classList.add('preview-open');
+
+      if (scroller) {
+        scroller.scrollTop = 0;
+        scroller.scrollLeft = 0;
+        scroller.focus();
+      }
+    }
+
+    function close() {
+      if (!isOpen()) return;
+      overlay.setAttribute('hidden', '');
+      document.body.classList.remove('preview-open');
+
+      /* Hand focus back to whatever opened it. */
+      if (lastFocused && typeof lastFocused.focus === 'function') lastFocused.focus();
+      lastFocused = null;
+    }
+
+    btn.addEventListener('click', open);
+
+    /* Every [data-preview-close] closes: the backdrop and the ✕ button. */
+    Array.prototype.forEach.call(
+      overlay.querySelectorAll('[data-preview-close]'),
+      function (el) { el.addEventListener('click', close); }
+    );
+
+    /* Esc closes from anywhere while it is open. */
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && isOpen()) {
+        event.preventDefault();
+        close();
+      }
+    });
+
+    /* Keep tabbing inside the overlay while it is open. */
+    overlay.addEventListener('keydown', function (event) {
+      if (event.key !== 'Tab') return;
+
+      var focusable = overlay.querySelectorAll('button, [tabindex]:not([tabindex="-1"])');
+      if (!focusable.length) return;
+
+      var first = focusable[0];
+      var last = focusable[focusable.length - 1];
+
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
+
+    /* The overlay's own Download PDF: close, then run the existing export. */
+    if (printBtn) {
+      printBtn.addEventListener('click', function () {
+        close();
+        var main = document.getElementById('btn-print');
+        if (main) main.click();
+      });
+    }
+
+    /* "P" opens it too, but never while typing in a field. */
+    document.addEventListener('keydown', function (event) {
+      if (event.key !== 'p' && event.key !== 'P') return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+      var el = document.activeElement;
+      var tag = el && el.tagName ? el.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || (el && el.isContentEditable)) return;
+      if (isOpen()) return;
+
+      event.preventDefault();
+      open();
+    });
+  })();
+
+  /* ------------------------------------------------------------------------
      12. Export (PDF / Word / SVG / PNG)
 
      The building blocks live in js/export-*.js. This only supplies the

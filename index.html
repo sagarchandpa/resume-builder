@@ -112,6 +112,101 @@
         <span id="save-status">Saved</span>
       </div>
 
+      <!-- Design / Customize -->
+      <details class="card design-card" id="design-card">
+        <summary class="card-head">
+          <h2>Design</h2>
+          <span class="card-hint">Fonts, colour, spacing</span>
+        </summary>
+
+        <div class="card-body design-body">
+
+          <fieldset class="design-group">
+            <legend>Typography</legend>
+
+            <label class="design-row">
+              <span class="design-label">Font</span>
+              <select id="design-font" class="design-select">
+                <option value="template">Template default</option>
+                <option value="sans">Sans (system)</option>
+                <option value="grotesk">Grotesk</option>
+                <option value="serif">Serif</option>
+                <option value="transitional">Transitional serif</option>
+                <option value="slab">Slab</option>
+                <option value="mono">Mono</option>
+              </select>
+            </label>
+
+            <label class="design-row">
+              <span class="design-label">Body size</span>
+              <input type="range" id="design-body-size" min="11" max="17" step="0.5" value="13.5" />
+              <output class="design-value" for="design-body-size" id="design-body-size-out">13.5 px</output>
+            </label>
+
+            <label class="design-row">
+              <span class="design-label">Heading size</span>
+              <input type="range" id="design-heading-size" min="9" max="15" step="0.5" value="11.5" />
+              <output class="design-value" for="design-heading-size" id="design-heading-size-out">11.5 px</output>
+            </label>
+          </fieldset>
+
+          <fieldset class="design-group">
+            <legend>Colour</legend>
+
+            <div class="design-row design-row--wrap">
+              <span class="design-label">Palette</span>
+              <div class="palette" id="design-palette" role="group" aria-label="Accent palette">
+                <button type="button" class="swatch" data-palette="#2563eb" aria-label="Blue" style="--sw:#2563eb"></button>
+                <button type="button" class="swatch" data-palette="#475569" aria-label="Slate" style="--sw:#475569"></button>
+                <button type="button" class="swatch" data-palette="#111827" aria-label="Ink" style="--sw:#111827"></button>
+                <button type="button" class="swatch" data-palette="#0f766e" aria-label="Teal" style="--sw:#0f766e"></button>
+                <button type="button" class="swatch" data-palette="#166534" aria-label="Forest" style="--sw:#166534"></button>
+                <button type="button" class="swatch" data-palette="#9f1239" aria-label="Burgundy" style="--sw:#9f1239"></button>
+                <button type="button" class="swatch" data-palette="#6b21a8" aria-label="Plum" style="--sw:#6b21a8"></button>
+              </div>
+            </div>
+
+            <label class="design-row">
+              <span class="design-label">Accent</span>
+              <input type="color" id="design-accent" class="design-colour" value="#2563eb" />
+              <span class="design-value" id="design-accent-out">#2563eb</span>
+            </label>
+          </fieldset>
+
+          <fieldset class="design-group">
+            <legend>Spacing &amp; layout</legend>
+
+            <label class="design-row">
+              <span class="design-label">Line spacing</span>
+              <input type="range" id="design-line-height" min="1.2" max="1.9" step="0.05" value="1.55" />
+              <output class="design-value" for="design-line-height" id="design-line-height-out">1.55</output>
+            </label>
+
+            <label class="design-row">
+              <span class="design-label">Section spacing</span>
+              <input type="range" id="design-section-gap" min="8" max="32" step="1" value="18" />
+              <output class="design-value" for="design-section-gap" id="design-section-gap-out">18 px</output>
+            </label>
+
+            <label class="design-row">
+              <span class="design-label">Content spacing</span>
+              <input type="range" id="design-item-gap" min="4" max="24" step="1" value="12" />
+              <output class="design-value" for="design-item-gap" id="design-item-gap-out">12 px</output>
+            </label>
+
+            <label class="design-row">
+              <span class="design-label">Page margin</span>
+              <input type="range" id="design-margin" min="32" max="84" step="2" value="54" />
+              <output class="design-value" for="design-margin" id="design-margin-out">54 px</output>
+            </label>
+          </fieldset>
+
+          <div class="design-actions">
+            <button type="button" class="btn ghost small" id="design-reset">Reset design</button>
+          </div>
+        </div>
+      </details>
+
       <!-- Personal details -->
       <details class="card" open>
         <summary class="card-head">

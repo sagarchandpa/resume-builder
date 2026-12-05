@@ -250,6 +250,188 @@ test.describe('editor', () => {
   });
 });
 
+test.describe('design customization', () => {
+  const sheet = (page) => page.evaluate(() => {
+    const r = document.querySelector('#resume');
+    const cs = getComputedStyle(r);
+    return {
+      body: parseFloat(cs.fontSize),
+      heading: parseFloat(getComputedStyle(r.querySelector('.res-section-title')).fontSize),
+      line: parseFloat(cs.lineHeight) / parseFloat(cs.fontSize),
+      pad: parseFloat(cs.paddingTop),
+      family: cs.fontFamily,
+      role: getComputedStyle(r.querySelector('.res-role')).color,
+      sections: r.querySelectorAll('.res-section').length
+    };
+  });
+
+  const openPanel = async (page) => {
+    await page.click('#design-card > summary');
+    await page.waitForTimeout(200);
+  };
+
+  test('every control updates the preview immediately', async ({ page }) => {
+    await openWithSample(page);
+    await openPanel(page);
+    const before = await sheet(page);
+
+    await page.locator('#design-body-size').fill('16');
+    await page.locator('#design-heading-size').fill('13');
+    await page.waitForTimeout(250);
+    const sized = await sheet(page);
+    console.log('sizes:', before.body, '/', before.heading, '->', sized.body, '/', sized.heading);
+    expect(sized.body).toBe(16);
+    expect(sized.heading).toBe(13);
+    /* the two size controls are independent */
+    expect(sized.heading).not.toBe(before.heading);
+
+    await page.locator('#design-line-height').fill('1.8');
+    await page.locator('#design-margin').fill('70');
+    await page.waitForTimeout(250);
+    const spaced = await sheet(page);
+    console.log('line / margin:', spaced.line.toFixed(2), '/', spaced.pad);
+    expect(spaced.line).toBeGreaterThan(before.line + 0.1);
+    expect(spaced.pad).toBe(70);
+
+    await page.selectOption('#design-font', 'serif');
+    await page.waitForTimeout(300);
+    const fonted = await sheet(page);
+    console.log('font:', before.family.slice(0, 20), '->', fonted.family.slice(0, 30));
+    expect(fonted.family).toContain('Georgia');
+    expect(fonted.sections).toBe(5);
+  });
+
+  test('palette and accent picker drive one shared accent', async ({ page }) => {
+    await openWithSample(page);
+    await openPanel(page);
+
+    await page.click('[data-palette="#0f766e"]');
+    await page.waitForTimeout(250);
+    expect(await page.inputValue('#accent-input')).toBe('#0f766e');
+    expect(await page.inputValue('#design-accent')).toBe('#0f766e');
+    console.log('role colour after teal:', (await sheet(page)).role);
+    expect((await sheet(page)).role).toBe('rgb(15, 118, 110)');
+    expect(await page.getAttribute('[data-palette="#0f766e"]', 'aria-pressed')).toBe('true');
+
+    /* the top-bar picker and the panel stay in step */
+    await page.evaluate(() => {
+      const el = document.getElementById('accent-input');
+      el.value = '#9f1239';
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await page.waitForTimeout(250);
+    expect(await page.inputValue('#design-accent')).toBe('#9f1239');
+    expect((await sheet(page)).role).toBe('rgb(159, 18, 57)');
+  });
+
+  test('settings survive a reload and an old save still loads', async ({ page }) => {
+    await openWithSample(page);
+    await openPanel(page);
+    await page.selectOption('#design-font', 'slab');
+    await page.locator('#design-body-size').fill('15.5');
+    await page.waitForTimeout(400);
+
+    await expect.poll(() => page.evaluate(() =>
+      JSON.parse(localStorage.getItem('resume-builder:data:v1')).design.bodySize))
+      .toBe(15.5);
+
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForTimeout(400);
+    const after = await sheet(page);
+    console.log('after reload:', after.body, after.family.slice(0, 24));
+    expect(after.body).toBe(15.5);
+    expect(after.family.toLowerCase()).toContain('rockwell');
+
+    /* a save from before this feature has no design block at all */
+    await page.evaluate(() => {
+      const KEY = 'resume-builder:data:v1';
+      const d = JSON.parse(localStorage.getItem(KEY));
+      delete d.design;
+      localStorage.setItem(KEY, JSON.stringify(d));
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForTimeout(400);
+    const legacy = await sheet(page);
+    console.log('legacy save loads with defaults:', legacy.body, legacy.pad);
+    expect(legacy.body).toBe(13.5);
+    expect(legacy.pad).toBe(54);
+    expect(legacy.sections).toBe(5);
+  });
+
+  test('reset restores every default', async ({ page }) => {
+    await openWithSample(page);
+    await openPanel(page);
+    await page.selectOption('#design-font', 'mono');
+    await page.locator('#design-body-size').fill('17');
+    await page.locator('#design-margin').fill('84');
+    await page.click('[data-palette="#6b21a8"]');
+    await page.waitForTimeout(300);
+
+    await page.click('#design-reset');
+    await page.waitForTimeout(400);
+    const reset = await sheet(page);
+    console.log('after reset:', JSON.stringify(reset).slice(0, 120));
+    expect(reset.body).toBe(13.5);
+    expect(reset.heading).toBe(11.5);
+    expect(reset.pad).toBe(54);
+    expect(reset.role).toBe('rgb(37, 99, 235)');
+    expect(await page.inputValue('#accent-input')).toBe('#2563eb');
+    expect(await page.textContent('#design-body-size-out')).toBe('13.5 px');
+  });
+
+  test('all five templates accept the design and keep their identity', async ({ page }) => {
+    await openWithSample(page);
+    await openPanel(page);
+    await page.selectOption('#design-font', 'serif');
+    await page.locator('#design-body-size').fill('15');
+    await page.waitForTimeout(300);
+
+    const nameSizes = {};
+    for (const tpl of ['modern', 'minimal', 'classic', 'creative', 'compact']) {
+      await page.selectOption('#template-select', tpl);
+      await page.waitForTimeout(200);
+      const r = await page.evaluate(() => {
+        const res = document.querySelector('#resume');
+        return {
+          sections: res.querySelectorAll('.res-section').length,
+          body: parseFloat(getComputedStyle(res).fontSize),
+          name: parseFloat(getComputedStyle(res.querySelector('.res-name')).fontSize),
+          family: getComputedStyle(res).fontFamily
+        };
+      });
+      nameSizes[tpl] = r.name;
+      console.log(`${tpl.padEnd(9)} body=${r.body} name=${r.name} sections=${r.sections}`);
+      expect(r.sections).toBe(5);
+      expect(r.family).toContain('Georgia');
+
+      /* The size control is a scale over each template's own base size, which is
+         what keeps Creative and Compact deliberately denser. So 15px means
+         exactly 15px for the three templates based at 13.5px, and 15/13.5 of
+         their own base for the other two. */
+      const BASE = { modern: 13.5, minimal: 13.5, classic: 13.5, creative: 13, compact: 12.5 };
+      expect(r.body).toBeCloseTo(BASE[tpl] * (15 / 13.5), 1);
+    }
+    /* Creative's oversized name is still the largest: templates keep their ratios. */
+    expect(nameSizes.creative).toBeGreaterThan(nameSizes.classic);
+    expect(nameSizes.classic).toBeGreaterThan(nameSizes.compact);
+  });
+
+  test('design customization does not disturb section ordering', async ({ page }) => {
+    await openWithSample(page);
+    await openPanel(page);
+    await page.locator('#design-body-size').fill('16');
+    await page.waitForTimeout(250);
+
+    await page.locator('[data-drag-handle="projects"]').focus();
+    await page.keyboard.press('ArrowUp');
+    await page.waitForTimeout(300);
+    const order = await page.$$eval('#resume .res-section-title',
+      els => els.map(e => e.textContent.trim()));
+    console.log('order with a custom design:', JSON.stringify(order));
+    expect(order).toEqual(['Summary', 'Experience', 'Education', 'Projects', 'Skills']);
+  });
+});
+
 test.describe('preview overlay', () => {
   test('opens in the same window without navigating or downloading', async ({ page, context }) => {
     await openWithSample(page);

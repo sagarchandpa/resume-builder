@@ -211,6 +211,19 @@ generated and git-ignored.
      this list: it always renders first as the name and contact header. */
   sectionOrder: ["summary", "experience", "education", "skills", "projects"],
 
+  /* How the sheet looks. Presentation only — no resume content. Applied as
+     inline custom properties on #resume; see DESIGN-CUSTOMIZATION.md. */
+  design: {
+    font:        "template" | "sans" | "grotesk" | "serif"
+                 | "transitional" | "slab" | "mono",
+    bodySize:    13.5,      // px, 11–17   (scale over each template's base)
+    headingSize: 11.5,      // px, 9–15    (section titles only)
+    lineHeight:  1.55,      // 1.2–1.9
+    sectionGap:  18,        // px, 8–32
+    itemGap:     12,        // px, 4–24
+    margin:      54         // px, 32–84
+  },
+
   personal: {
     fullName, jobTitle, email, phone,
     location, website, links               // all strings
@@ -303,6 +316,8 @@ The app uses two keys:
 | `renderSection(key)` | Rebuilds one form list (experience / education / skills / projects). |
 | `renderAllSections()` | All four. |
 | `syncFormFromState()` | Pushes state into every `[data-path]` input plus template and accent selects. Used on boot, Load sample, Import, Reset. |
+| `applyDesign()` | Writes `state.design` into inline custom properties on `#resume`. Called from `renderResume()`, next to the accent. Only non-default values are written, so the print/export token blocks keep their own rhythm. |
+| `normalizeDesign(design)` | Clamps and repairs a loaded design block; fills defaults when it is missing, which is how pre-feature saves keep working. |
 | `initPreview()` | Owns the full-screen preview: copies `#resume` into `#preview-resume` on open, handles Esc / backdrop / ✕, keeps Tab inside the dialog, and binds the `P` shortcut. |
 | `syncSectionOrderToDom()` | Puts the form cards in `state.sectionOrder`, and does nothing when they already match so focus is not lost. |
 | `moveSection(key, delta)` | Moves one section by one place. Used by the ↑ / ↓ keyboard path on the drag grip. |
@@ -465,6 +480,14 @@ and it is what lets the print block restore white in one rule.
 To preview what a new dark-mode colour looks like, add the override in the
 `:root[data-theme="dark"]` block rather than adding a `[data-theme]` selector
 next to the component.
+
+### Design customization
+
+The Design panel, its token mechanism and the export rules are documented
+separately in [`DESIGN-CUSTOMIZATION.md`](DESIGN-CUSTOMIZATION.md). Read it before
+changing any `font-size` inside the sheet: those declarations are
+`calc(<px> * var(--sheet-scale, 1))` on purpose, and the section titles use
+`--sheet-heading-scale`.
 
 ### 8.4 Add a template
 1. In `style.css`, add a block:

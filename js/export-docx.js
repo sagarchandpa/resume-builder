@@ -186,6 +186,57 @@
     return '<w:p>' + pPr + (runs || '') + '</w:p>';
   }
 
+  /* ------------------------------------------------- customization ----
+     The Word export is a semantic re-author, so it cannot copy the sheet's CSS.
+     It reads the same `state.design` the panel writes and translates the parts
+     Word understands: family, page margins, body/heading size and line spacing.
+
+     Sizes in the sheet are px at A4 96dpi (1px = 0.75pt = 1.5 half-points), and
+     `w:sz` is in half-points, so px -> half-points is simply px * 1.5.
+
+     The screen font stack is mapped to a font Word will actually have: a single
+     family name, with a serif/sans companion for the complex-script slot. */
+
+  var DESIGN_DEFAULTS = {
+    font: 'template',
+    bodySize: 13.5,
+    headingSize: 11.5,
+    lineHeight: 1.55,
+    margin: 54
+  };
+
+  var WORD_FONTS = {
+    template:     { ascii: 'Calibri',   cs: 'Calibri' },
+    sans:         { ascii: 'Calibri',   cs: 'Calibri' },
+    grotesk:      { ascii: 'Segoe UI',  cs: 'Segoe UI' },
+    serif:        { ascii: 'Georgia',   cs: 'Georgia' },
+    transitional: { ascii: 'Cambria',   cs: 'Cambria' },
+    slab:         { ascii: 'Rockwell',  cs: 'Rockwell' },
+    mono:         { ascii: 'Consolas',  cs: 'Consolas' }
+  };
+
+  /** Read the design block defensively; older data simply has none. */
+  function readDesign(state) {
+    var d = (state && state.design) || {};
+    var num = function (value, fallback) {
+      var n = typeof value === 'string' ? parseFloat(value) : value;
+      return typeof n === 'number' && isFinite(n) ? n : fallback;
+    };
+    return {
+      font: WORD_FONTS[d.font] ? d.font : DESIGN_DEFAULTS.font,
+      bodySize: num(d.bodySize, DESIGN_DEFAULTS.bodySize),
+      headingSize: num(d.headingSize, DESIGN_DEFAULTS.headingSize),
+      lineHeight: num(d.lineHeight, DESIGN_DEFAULTS.lineHeight),
+      margin: num(d.margin, DESIGN_DEFAULTS.margin)
+    };
+  }
+
+  /** px -> twips (1px = 15 twips at 96dpi). */
+  function twips(px) { return Math.round(px * 15); }
+
+  /** px -> half-points, the unit w:sz uses. */
+  function halfPoints(px) { return Math.round(px * 1.5); }
+
   /* ---------------------------------------------------- document body ---- */
 
   function buildDocument(state, accent) {
@@ -354,13 +405,23 @@
     return blocks.join('');
   }
 
-  var STYLES = function (accent) { return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+  var STYLES = function (accent, design) {
+    var d = design || DESIGN_DEFAULTS;
+    var font = WORD_FONTS[d.font] || WORD_FONTS.template;
+    /* Baseline, not a derivation: Word's own defaults were 10.5pt (21 half
+       points) and 1.15 line spacing (276 = 1.15 x 240), which are deliberately
+       not the sheet's pixel values because Word's text metrics differ. Both
+       controls scale that baseline, so an untouched design still produces
+       exactly the old file. */
+    var sz = Math.round(21 * (d.bodySize / DESIGN_DEFAULTS.bodySize));
+    var line = Math.round(276 * (d.lineHeight / DESIGN_DEFAULTS.lineHeight));
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
 '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
   '<w:docDefaults><w:rPrDefault><w:rPr>' +
-    '<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>' +
-    '<w:sz w:val="21"/><w:szCs w:val="21"/>' +
+    '<w:rFonts w:ascii="' + font.ascii + '" w:hAnsi="' + font.ascii + '" w:cs="' + font.cs + '"/>' +
+    '<w:sz w:val="' + sz + '"/><w:szCs w:val="' + sz + '"/>' +
   '</w:rPr></w:rPrDefault>' +
-  '<w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault>' +
+  '<w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="' + line + '" w:lineRule="auto"/></w:pPr></w:pPrDefault>' +
   '</w:docDefaults>' +
   '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/>' +
     '<w:pPr><w:spacing w:after="0"/></w:pPr></w:style>' +
@@ -440,13 +501,25 @@
   }
 
   /* A4 with 18mm side margins, 16mm top/bottom, mirroring the print CSS. */
-  var DOCUMENT = function (body) { return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+  var DOCUMENT = function (body, design) {
+    var d = design || DESIGN_DEFAULTS;
+    /* Word's margins were fixed at 907 twips top/bottom (16mm) and 1020
+       left/right (18mm) — deliberately not the screen's 54px padding, because
+       Word's own text metrics differ. Rather than invent new defaults, the
+       margin control scales those original values proportionally, so the
+       default reproduces the previous output byte for byte and moving the
+       control still widens or narrows the page sensibly. */
+    var ratio = d.margin / DESIGN_DEFAULTS.margin;
+    var vert = Math.round(907 * ratio);
+    var side = Math.round(1020 * ratio);
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
 '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"' +
 ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
   '<w:body>' + body +
     '<w:sectPr>' +
       '<w:pgSz w:w="11906" w:h="16838"/>' +
-      '<w:pgMar w:top="907" w:right="1020" w:bottom="907" w:left="1020" w:header="708" w:footer="708" w:gutter="0"/>' +
+      '<w:pgMar w:top="' + vert + '" w:right="' + side + '" w:bottom="' + vert +
+        '" w:left="' + side + '" w:header="708" w:footer="708" w:gutter="0"/>' +
     '</w:sectPr>' +
   '</w:body>' +
 '</w:document>'; };
@@ -456,14 +529,15 @@
     var opts = options || {};
     var when = opts.when || new Date();
     var accent = opts.accent || state.accent || '#2563eb';
+    var design = readDesign(state);
     var title = opts.title ||
       ((state.personal && state.personal.fullName) || 'Resume');
 
     var files = [
       { name: '[Content_Types].xml', data: utf8(CONTENT_TYPES) },
       { name: '_rels/.rels', data: utf8(ROOT_RELS) },
-      { name: 'word/document.xml', data: utf8(DOCUMENT(buildDocument(state, accent))) },
-      { name: 'word/styles.xml', data: utf8(STYLES(accent)) },
+      { name: 'word/document.xml', data: utf8(DOCUMENT(buildDocument(state, accent), design)) },
+      { name: 'word/styles.xml', data: utf8(STYLES(accent, design)) },
       { name: 'word/numbering.xml', data: utf8(NUMBERING) },
       { name: 'word/_rels/document.xml.rels', data: utf8(DOC_RELS) },
       { name: 'docProps/core.xml', data: utf8(coreProps(title)) }

@@ -48,6 +48,11 @@ Below 1020px the settings and actions wrap onto their own rows, and below 560px
   colour. The choice is stored with the resume, not with the interface theme.
 - **Repeatable sections** — add or remove any number of work experience,
   education, skill groups and projects. Each entry can be deleted individually.
+- **Design customization** — a **Design** panel with font, body and heading size,
+  seven professional palettes plus any custom accent, line spacing, section and
+  content spacing, and page margin. Every control updates the preview immediately,
+  the settings are saved with the resume, and all four export formats follow them.
+  **Reset design** puts everything back. See [`DESIGN-CUSTOMIZATION.md`](DESIGN-CUSTOMIZATION.md).
 - **Full-screen preview** — a **Preview** button (or the `P` key) opens the resume at
   real A4 size over the current window, with no new tab and no popup. Esc, the ✕ or
   a click outside closes it; there is a Download PDF button inside it too.

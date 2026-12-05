@@ -37,6 +37,17 @@
     sectionCards: Array.prototype.slice.call(
       document.querySelectorAll('[data-section]')
     ),
+    designCard: document.getElementById('design-card'),
+    designFont: document.getElementById('design-font'),
+    designBodySize: document.getElementById('design-body-size'),
+    designHeadingSize: document.getElementById('design-heading-size'),
+    designLineHeight: document.getElementById('design-line-height'),
+    designSectionGap: document.getElementById('design-section-gap'),
+    designItemGap: document.getElementById('design-item-gap'),
+    designMargin: document.getElementById('design-margin'),
+    designAccent: document.getElementById('design-accent'),
+    designPalette: document.getElementById('design-palette'),
+    designReset: document.getElementById('design-reset'),
     accentInput: document.getElementById('accent-input'),
     saveStatus: document.getElementById('save-status'),
     saveDot: document.getElementById('save-dot'),
@@ -67,6 +78,87 @@
      the header and is deliberately not part of the reorderable list: it renders
      as the name/contact block, not as a body section. */
   const DEFAULT_SECTION_ORDER = ['summary', 'experience', 'education', 'skills', 'projects'];
+
+  /* ------------------------------------------------------------------------
+     Design customization
+
+     Everything here describes how the sheet LOOKS. It lives beside the content
+     in `state.design` so it is saved and exported with the resume, but it never
+     touches the sections themselves.
+
+     The values are applied as inline custom properties on #resume (see
+     applyDesign below), which is the same mechanism the accent already uses.
+     Inline matters: it beats both `@media print` and `.resume.sheet-export`, so
+     the printed page and the exported file get the same design as the preview.
+     ------------------------------------------------------------------------ */
+
+  /* Font stacks are system fonts on purpose — nothing is downloaded, so the app
+     stays offline-capable and the vector exporters can resolve every family. */
+  const DESIGN_FONTS = {
+    template: { label: 'Template default', stack: '' },
+    sans:     { label: 'Sans (system)', stack: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' },
+    grotesk:  { label: 'Grotesk', stack: '"Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif' },
+    serif:    { label: 'Serif', stack: 'Georgia, Cambria, "Times New Roman", Times, serif' },
+    transitional: { label: 'Transitional serif', stack: 'Cambria, Georgia, "Times New Roman", serif' },
+    slab:     { label: 'Slab', stack: 'Rockwell, "Roboto Slab", Georgia, serif' },
+    mono:     { label: 'Mono', stack: 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace' }
+  };
+
+  const DESIGN_PALETTES = [
+    { label: 'Blue',     value: '#2563eb' },
+    { label: 'Slate',    value: '#475569' },
+    { label: 'Ink',      value: '#111827' },
+    { label: 'Teal',     value: '#0f766e' },
+    { label: 'Forest',   value: '#166534' },
+    { label: 'Burgundy', value: '#9f1239' },
+    { label: 'Plum',     value: '#6b21a8' }
+  ];
+
+  /* Ranges are chosen to stay inside the sheet: the smallest page margin still
+     leaves the content column wide enough for long words, and the largest still
+     fits a typical resume on one A4 page. */
+  /* The original accent, so "Reset design" has something to return to. */
+  const DESIGN_DEFAULTS_ACCENT = '#2563eb';
+
+  const DESIGN_DEFAULTS = {
+    font: 'template',
+    bodySize: 13.5,      // px, 11–17
+    headingSize: 11.5,   // px, 9–15
+    lineHeight: 1.55,    // 1.2–1.9
+    sectionGap: 18,      // px, 8–32
+    itemGap: 12,         // px, 4–24
+    margin: 54          // px, 32–84
+  };
+
+  const DESIGN_LIMITS = {
+    bodySize: [11, 17],
+    headingSize: [9, 15],
+    lineHeight: [1.2, 1.9],
+    sectionGap: [8, 32],
+    itemGap: [4, 24],
+    margin: [32, 84]
+  };
+
+  /** Clamp a numeric design value into its range, falling back to the default. */
+  function designNumber(key, value) {
+    const range = DESIGN_LIMITS[key];
+    const fallback = DESIGN_DEFAULTS[key];
+    const n = typeof value === 'string' ? parseFloat(value) : value;
+    if (typeof n !== 'number' || !isFinite(n)) return fallback;
+    return Math.min(range[1], Math.max(range[0], n));
+  }
+
+  /** Keep a loaded design usable: unknown font, out-of-range numbers, junk. */
+  function normalizeDesign(design) {
+    const source = design && typeof design === 'object' ? design : {};
+    const out = {};
+    out.font = Object.prototype.hasOwnProperty.call(DESIGN_FONTS, source.font)
+      ? source.font : DESIGN_DEFAULTS.font;
+    Object.keys(DESIGN_LIMITS).forEach(function (key) {
+      out[key] = designNumber(key, source[key]);
+    });
+    return out;
+  }
 
   /** Blank resume — the starting point for "Reset". */
   function blankResume() {
@@ -110,6 +202,11 @@
        unknown key (a file written by a newer build), then append sections the
        order is missing so a resume can never lose a section by reordering. */
     merged.sectionOrder = sanitizeOrder(merged.sectionOrder);
+
+    /* Older saves and imports have no design block at all; fill the defaults
+       and repair anything out of range, so a hand-edited file or a save from an
+       earlier version still loads with a sane design. */
+    merged.design = normalizeDesign(merged.design);
 
     return merged;
   }
@@ -398,6 +495,61 @@
   }
 
   /** Rebuild the whole preview from `state`. */
+  /* ------------------------------------------------------------------------
+     applyDesign — turn state.design into the sheet's custom properties.
+
+     Written INLINE on #resume, not into the stylesheet, for three reasons:
+       1. It updates the preview on the very next paint, with no re-render.
+       2. Inline custom properties beat the `@media print` and
+          `.resume.sheet-export` token blocks, so print and export follow the
+          design instead of silently reverting to the built-in rhythm.
+       3. The export clone is a cloneNode, which copies inline style — so the
+          vector exporters pick the design up with no exporter change.
+     ------------------------------------------------------------------------ */
+  function applyDesign() {
+    if (!els.resume) return;
+    const d = normalizeDesign(state.design);
+    const style = els.resume.style;
+
+    /* Only properties that differ from the defaults are written inline.
+       Several of these tokens are re-declared on purpose by `.sheet-export`
+       (the print rhythm the exporters use) and by `@media print`. An inline
+       value always beats both, so writing every token would replace that
+       tighter rhythm even when the user has changed nothing. Leaving a token
+       unset keeps the screen/print split exactly as it was. */
+
+    /* Font: setProperty is required — a stack holds quotes and commas. */
+    const font = DESIGN_FONTS[d.font];
+    if (font && font.stack) style.setProperty('--sheet-font', font.stack);
+    else style.removeProperty('--sheet-font');          // template default
+
+    /* Type scale. The sizes inside the sheet are `calc(<original px> * scale)`
+       and the scale is exactly 1 at the defaults, so the untouched design stays
+       pixel-exact rather than re-rounded. Body and heading scales are separate
+       so the two controls stay independent. */
+    style.setProperty('--sheet-scale', String(d.bodySize / DESIGN_DEFAULTS.bodySize));
+    style.setProperty('--sheet-heading-scale',
+      String(d.headingSize / DESIGN_DEFAULTS.headingSize));
+
+    function setOrClear(name, value, isDefault) {
+      if (isDefault) style.removeProperty(name);
+      else style.setProperty(name, value);
+    }
+
+    setOrClear('--sheet-line', String(d.lineHeight),
+      d.lineHeight === DESIGN_DEFAULTS.lineHeight);
+    setOrClear('--sheet-section-gap', d.sectionGap + 'px',
+      d.sectionGap === DESIGN_DEFAULTS.sectionGap);
+    setOrClear('--sheet-item-gap', d.itemGap + 'px',
+      d.itemGap === DESIGN_DEFAULTS.itemGap);
+
+    /* One margin control drives all four sides. Unset means "keep the sheet's
+       own padding" — 54px x 58px on screen, and the tighter print rhythm in the
+       exported file. Any other value is applied evenly to every side. */
+    setOrClear('--sheet-pad', d.margin + 'px',
+      d.margin === DESIGN_DEFAULTS.margin);
+  }
+
   function renderResume() {
     const p = state.personal || {};
     const hasAnything = clean(p.fullName) || clean(state.summary) ||
@@ -410,6 +562,7 @@
     // --resume-accent, not --accent: the resume keeps its own colour no matter
     // which UI theme is active (see style.css §6).
     els.resume.style.setProperty('--resume-accent', state.accent || '#2563eb');
+    applyDesign();
 
     if (!hasAnything) {
       els.resume.innerHTML =
@@ -601,6 +754,7 @@
     els.templateSelect.value = state.template || 'classic';
     syncTemplateChips();
     syncSectionOrderToDom();
+    if (window.ResumeDesign) window.ResumeDesign.sync();
     els.accentInput.value = state.accent || '#2563eb';
 
     updateCounters();
@@ -1209,6 +1363,138 @@
       event.preventDefault();
       open();
     });
+  })();
+
+  /* ------------------------------------------------------------------------
+     11c. Design panel
+
+     Every control writes into state.design and re-renders. The values reach the
+     page through applyDesign(), so the preview updates on the same frame and the
+     exporters — which clone the sheet and read computed style — follow without
+     knowing this panel exists.
+
+     The accent deliberately stays in state.accent, where it always was: the
+     palette buttons and the colour input here drive the same single value as
+     the top-bar picker, so the app never develops two competing accents.
+     ------------------------------------------------------------------------ */
+  (function initDesign() {
+    if (!els.designFont) return;
+
+    /* [control key, design key, unit, readout element id] */
+    const SLIDERS = [
+      ['designBodySize', 'bodySize', ' px', 'design-body-size-out'],
+      ['designHeadingSize', 'headingSize', ' px', 'design-heading-size-out'],
+      ['designLineHeight', 'lineHeight', '', 'design-line-height-out'],
+      ['designSectionGap', 'sectionGap', ' px', 'design-section-gap-out'],
+      ['designItemGap', 'itemGap', ' px', 'design-item-gap-out'],
+      ['designMargin', 'margin', ' px', 'design-margin-out']
+    ];
+
+    /** Write the design into the form controls (boot, Reset, import). */
+    function syncDesignForm() {
+      const d = normalizeDesign(state.design);
+      els.designFont.value = d.font;
+
+      SLIDERS.forEach(function (row) {
+        const el = els[row[0]];
+        const label = document.getElementById(row[3]);
+        if (el) el.value = d[row[1]];
+        if (label) label.textContent = String(d[row[1]]) + row[2];
+      });
+
+      if (els.designAccent) els.designAccent.value = state.accent || '#2563eb';
+      const accentOut = document.getElementById('design-accent-out');
+      if (accentOut) accentOut.textContent = String(state.accent || '#2563eb').toLowerCase();
+
+      syncPalette();
+    }
+
+    /** Mark the swatch that matches the current accent, if any. */
+    function syncPalette() {
+      if (!els.designPalette) return;
+      const current = String(state.accent || '').toLowerCase();
+      Array.prototype.forEach.call(
+        els.designPalette.querySelectorAll('[data-palette]'),
+        function (btn) {
+          btn.setAttribute('aria-pressed',
+            btn.dataset.palette.toLowerCase() === current ? 'true' : 'false');
+        }
+      );
+    }
+
+    /** Commit a design change: preview now, save a moment later. */
+    function commit() {
+      renderResume();
+      save();
+    }
+
+    els.designFont.addEventListener('change', function () {
+      state.design.font = els.designFont.value;
+      commit();
+    });
+
+    SLIDERS.forEach(function (row) {
+      const el = els[row[0]];
+      if (!el) return;
+      el.addEventListener('input', function () {
+        const value = designNumber(row[1], el.value);
+        state.design[row[1]] = value;
+        const label = document.getElementById(row[3]);
+        if (label) label.textContent = String(value) + row[2];
+        commit();
+      });
+    });
+
+    /* Accent: keep the top-bar picker, the panel picker and the data in step. */
+    function setAccent(value) {
+      state.accent = value;
+      if (els.accentInput) els.accentInput.value = value;
+      if (els.designAccent) els.designAccent.value = value;
+      const label = document.getElementById('design-accent-out');
+      if (label) label.textContent = String(value).toLowerCase();
+      syncPalette();
+      commit();
+    }
+
+    if (els.designAccent) {
+      els.designAccent.addEventListener('input', function () {
+        setAccent(els.designAccent.value);
+      });
+    }
+
+    if (els.designPalette) {
+      Array.prototype.forEach.call(
+        els.designPalette.querySelectorAll('[data-palette]'),
+        function (btn) {
+          btn.addEventListener('click', function () {
+            setAccent(btn.dataset.palette);
+          });
+        }
+      );
+    }
+
+    if (els.designReset) {
+      els.designReset.addEventListener('click', function () {
+        state.design = normalizeDesign(DESIGN_DEFAULTS);
+        state.accent = DESIGN_DEFAULTS_ACCENT;
+        if (els.accentInput) els.accentInput.value = state.accent;
+        syncDesignForm();
+        commit();
+      });
+    }
+
+    /* Keep the panel in step when the top-bar accent picker is used instead. */
+    if (els.accentInput) {
+      els.accentInput.addEventListener('input', function () {
+        if (els.designAccent) els.designAccent.value = els.accentInput.value;
+        const label = document.getElementById('design-accent-out');
+        if (label) label.textContent = els.accentInput.value.toLowerCase();
+        syncPalette();
+      });
+    }
+
+    syncDesignForm();
+    window.ResumeDesign = { sync: syncDesignForm, defaults: DESIGN_DEFAULTS };
   })();
 
   /* ------------------------------------------------------------------------

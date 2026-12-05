@@ -1294,8 +1294,11 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   background: var(--paper);
   color: var(--paper-ink);
   color-scheme: light;
-  font-size: 13.5px;
-  line-height: 1.55;
+  /* `inherit` means "whatever the template uses" — so the user font choice
+     overrides every template, and the default changes nothing. */
+  font-family: var(--sheet-font, inherit);
+  font-size: calc(13.5px * var(--sheet-scale, 1));
+  line-height: var(--sheet-line, 1.55);
   box-shadow: var(--shadow-paper);
   transform-origin: top center;
 }
@@ -1372,7 +1375,7 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 .res-header { margin-bottom: var(--sheet-header-gap, 18px); }
 
 .res-name {
-  font-size: 30px;
+  font-size: calc(30px * var(--sheet-scale, 1));
   line-height: 1.12;
   font-weight: 700;
   letter-spacing: -.02em;
@@ -1380,7 +1383,7 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 
 .res-role {
   margin-top: 4px;
-  font-size: 14.5px;
+  font-size: calc(14.5px * var(--sheet-scale, 1));
   font-weight: 550;
   color: var(--paper-accent);
 }
@@ -1390,7 +1393,7 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   flex-wrap: wrap;
   gap: 4px 14px;
   margin-top: 9px;
-  font-size: 12px;
+  font-size: calc(12px * var(--sheet-scale, 1));
   color: var(--paper-ink-mid);
 }
 .res-contact span { position: relative; }
@@ -1400,7 +1403,7 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 .res-section-title {
   margin-bottom: 8px;
   padding-bottom: 4px;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--sheet-heading-scale, 1));
   font-weight: 700;
   letter-spacing: .12em;
   text-transform: uppercase;
@@ -1419,18 +1422,18 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 }
 
 .res-item-title {
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--sheet-scale, 1));
   font-weight: 650;
 }
 
 .res-item-sub {
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--sheet-scale, 1));
   color: var(--paper-ink-mid);
 }
 
 .res-item-meta {
   flex: 0 0 auto;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--sheet-scale, 1));
   color: var(--paper-ink-faint);
   white-space: nowrap;
 }
@@ -1438,7 +1441,7 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 .res-bullets {
   margin: 6px 0 0;
   padding-left: 16px;
-  font-size: 12.8px;
+  font-size: calc(12.8px * var(--sheet-scale, 1));
   color: var(--paper-ink-soft);
 }
 .res-bullets li { margin-bottom: var(--sheet-bullet-gap, 3px); }
@@ -1446,24 +1449,25 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 
 .res-para {
   margin-top: 5px;
-  font-size: 12.8px;
+  font-size: calc(12.8px * var(--sheet-scale, 1));
   color: var(--paper-ink-soft);
 }
 
 .res-skills { display: flex; flex-direction: column; gap: 4px; }
-.res-skill-row { font-size: 12.8px; }
+.res-skill-row { font-size: calc(12.8px * var(--sheet-scale, 1)); }
 .res-skill-row b { font-weight: 650; }
 
 /* ---------- 7. Templates ---------- */
 
 /* Classic — centred header, serif, single column */
 .resume.template-classic {
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 13.5px;
+  /* The user's font choice overrides this; the default is the original serif. */
+  font-family: var(--sheet-font, Georgia, "Times New Roman", serif);
+  font-size: calc(13.5px * var(--sheet-scale, 1));
 }
 .template-classic .res-header { text-align: center; }
 .template-classic .res-name {
-  font-size: 27px;
+  font-size: calc(27px * var(--sheet-scale, 1));
   letter-spacing: .01em;
   text-transform: uppercase;
 }
@@ -1484,11 +1488,17 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 .template-classic .res-item-meta { margin-top: 1px; }
 
 /* Modern — accent bar header, sans, two-column skills */
+/* Modern has no size block of its own; this one exists so its line height
+   follows the user's control without changing its default. */
+.resume.template-modern {
+  line-height: var(--sheet-line, 1.55);
+}
+
 .resume.template-modern .res-header {
   padding-bottom: 14px;
   border-bottom: 3px solid var(--paper-accent);
 }
-.template-modern .res-name { font-size: 31px; }
+.template-modern .res-name { font-size: calc(31px * var(--sheet-scale, 1)); }
 .template-modern .res-section-title {
   color: var(--paper-accent);
   border-bottom: 1px solid var(--paper-rule-soft);
@@ -1499,21 +1509,21 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   gap: 4px 22px;
 }
 .template-modern .res-skill-row {
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--sheet-scale, 1));
   line-height: 1.45;
 }
 .template-modern .res-skill-row b {
   display: block;
   color: var(--paper-accent);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--sheet-scale, 1));
   letter-spacing: .02em;
 }
 
 /* Compact — tight spacing, packed for 1 page */
 .resume.template-compact {
   padding: 42px 46px;
-  font-size: 12.5px;
-  line-height: 1.45;
+  font-size: calc(12.5px * var(--sheet-scale, 1));
+  line-height: var(--sheet-line, 1.45);
 }
 .template-compact .res-header {
   display: flex;
@@ -1524,23 +1534,23 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   padding-bottom: 8px;
   border-bottom: 1px solid var(--paper-rule-compact);
 }
-.template-compact .res-name { font-size: 23px; }
-.template-compact .res-role { margin: 0; font-size: 12.5px; }
+.template-compact .res-name { font-size: calc(23px * var(--sheet-scale, 1)); }
+.template-compact .res-role { margin: 0; font-size: calc(12.5px * var(--sheet-scale, 1)); }
 .template-compact .res-contact {
   margin-top: 6px;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--sheet-scale, 1));
   gap: 3px 12px;
 }
 .template-compact .res-section { margin-top: 12px; }
 .template-compact .res-section-title {
   margin-bottom: 6px;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--sheet-heading-scale, 1));
   color: var(--paper-accent);
   border-bottom: none;
 }
 .template-compact .res-item { margin-bottom: 8px; }
 .template-compact .res-bullets,
-.template-compact .res-para { font-size: 12px; }
+.template-compact .res-para { font-size: calc(12px * var(--sheet-scale, 1)); }
 .template-compact .res-bullets { margin-top: 3px; }
 
 /* Minimal — no rules or borders, generous whitespace, letterspaced labels.
@@ -1548,19 +1558,19 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
    in the body so the sheet reads as one quiet column of text. */
 .resume.template-minimal {
   padding: 64px 66px;
-  font-size: 13.5px;
-  line-height: 1.62;
+  font-size: calc(13.5px * var(--sheet-scale, 1));
+  line-height: var(--sheet-line, 1.62);
 }
 .template-minimal .res-header { padding-bottom: 4px; }
 .template-minimal .res-name {
-  font-size: 26px;
+  font-size: calc(26px * var(--sheet-scale, 1));
   font-weight: 600;
   letter-spacing: -.005em;
 }
 .template-minimal .res-role {
   margin-top: 3px;
   color: var(--paper-ink-mid);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--sheet-scale, 1));
   font-weight: 500;
   letter-spacing: .1em;
   text-transform: uppercase;
@@ -1568,7 +1578,7 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 .template-minimal .res-contact {
   margin-top: 12px;
   color: var(--paper-ink-faint);
-  font-size: 11.8px;
+  font-size: calc(11.8px * var(--sheet-scale, 1));
 }
 .template-minimal .res-section { margin-top: 30px; }
 .template-minimal .res-section-title {
@@ -1576,13 +1586,13 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   padding-bottom: 0;
   border-bottom: none;
   color: var(--paper-ink-faint);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--sheet-heading-scale, 1));
   font-weight: 600;
   letter-spacing: .2em;
   text-transform: uppercase;
 }
 .template-minimal .res-item { margin-bottom: 19px; }
-.template-minimal .res-item-title { font-weight: 600; font-size: 13.8px; }
+.template-minimal .res-item-title { font-weight: 600; font-size: calc(13.8px * var(--sheet-scale, 1)); }
 .template-minimal .res-item-meta { color: var(--paper-ink-faint); font-weight: 400; }
 .template-minimal .res-bullets { margin-top: 5px; padding-left: 15px; }
 .template-minimal .res-bullets li { margin-bottom: 2px; }
@@ -1594,8 +1604,8 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
    so it never straddles a page boundary during pagination. */
 .resume.template-creative {
   padding-top: 0;
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: calc(13px * var(--sheet-scale, 1));
+  line-height: var(--sheet-line, 1.5);
 }
 .template-creative .res-header {
   margin: 0 -52px 24px;
@@ -1605,7 +1615,7 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   border-bottom: none;
 }
 .template-creative .res-name {
-  font-size: 38px;
+  font-size: calc(38px * var(--sheet-scale, 1));
   font-weight: 750;
   letter-spacing: -.02em;
   line-height: 1.04;
@@ -1615,7 +1625,7 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   margin-top: 6px;
   color: #ffffff;
   opacity: .92;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--sheet-scale, 1));
   font-weight: 500;
   letter-spacing: .16em;
   text-transform: uppercase;
@@ -1624,7 +1634,7 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   margin-top: 14px;
   color: #ffffff;
   opacity: .88;
-  font-size: 11.6px;
+  font-size: calc(11.6px * var(--sheet-scale, 1));
 }
 .template-creative .res-section {
   margin-top: 22px;
@@ -1636,23 +1646,139 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   padding-bottom: 0;
   margin-bottom: 9px;
   color: var(--paper-accent);
-  font-size: 11px;
+  font-size: calc(11px * var(--sheet-heading-scale, 1));
   font-weight: 700;
   letter-spacing: .17em;
   text-transform: uppercase;
 }
-.template-creative .res-item-title { font-size: 14px; font-weight: 650; }
+.template-creative .res-item-title { font-size: calc(14px * var(--sheet-scale, 1)); font-weight: 650; }
 .template-creative .res-skills {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
   gap: 6px 20px;
 }
-.template-creative .res-skill-row { font-size: 12.2px; line-height: 1.45; }
+.template-creative .res-skill-row { font-size: calc(12.2px * var(--sheet-scale, 1)); line-height: 1.45; }
 .template-creative .res-skill-row b {
   display: block;
   color: var(--paper-accent);
-  font-size: 11px;
+  font-size: calc(11px * var(--sheet-scale, 1));
   letter-spacing: .02em;
+}
+
+/* ---------- Design panel ----------
+   Compact by design: label, control and live value on one row, grouped into
+   three fieldsets. The range inputs stretch, the value column is fixed so the
+   rows do not jitter as numbers change width. */
+.design-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.design-group {
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.design-group > legend {
+  padding: 0 4px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.design-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: 8px;
+  margin-top: 7px;
+}
+.design-row--wrap { grid-template-columns: 96px minmax(0, 1fr); }
+.design-row:first-of-type { margin-top: 0; }
+
+.design-label {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.design-value {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--ink-faint);
+}
+
+/* Range inputs: use the accent, and stay compact. */
+.design-row input[type="range"] {
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.design-row input[type="range"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.design-select {
+  width: 100%;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}
+
+.design-colour {
+  width: 40px;
+  height: 28px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+/* Palette swatches: one round chip per preset, ringed when active. */
+.palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.swatch {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--sw);
+  cursor: pointer;
+  transition: transform .12s, box-shadow .12s;
+}
+.swatch:hover { transform: scale(1.1); }
+.swatch[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--surface-2), 0 0 0 4px var(--sw);
+}
+.swatch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.design-actions {
+  display: flex;
+  justify-content: flex-end;
 }
 
 /* ---------- Section reordering ----------

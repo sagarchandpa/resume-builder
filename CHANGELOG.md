@@ -10,6 +10,39 @@
 
 ---
 
+## v1.15 — resume design customization
+
+A **Design** panel controls the sheet's typography, colour and spacing, with the
+preview updating on every keystroke and all four exports following.
+
+| File | Status | What changed |
+| --- | --- | --- |
+| `index.html` | changed | A collapsed `Design` card above Personal details: three fieldsets (Typography, Colour, Spacing & layout) with a font `<select>`, six range sliders each with a live readout, seven palette swatches, an accent colour input and a Reset design button |
+| `js/app.js` | changed | `DESIGN_FONTS`, `DESIGN_PALETTES`, `DESIGN_DEFAULTS`, `DESIGN_LIMITS`, `designNumber()` and `normalizeDesign()`; a `design` block in `blankResume()` normalised on load; `applyDesign()` writes inline custom properties on `#resume` from `renderResume()`; a design-panel module wiring every control, keeping the palette, panel picker and top-bar picker on one shared `state.accent`, and Reset design |
+| `css/style.css` | changed | The 36 sheet `font-size` declarations became `calc(<original px> * var(--sheet-scale, 1))` and the section titles `calc(<original px> * var(--sheet-heading-scale, 1))`; the five templates' line heights became `var(--sheet-line, <their own default>)`; Classic's serif stack became `var(--sheet-font, Georgia, …)`; `.resume` gained `font-family: var(--sheet-font, inherit)`. New design-panel styling |
+| `js/export-docx.js` | changed | `readDesign()`, `WORD_FONTS`, and design-driven `STYLES`/`DOCUMENT`: the document defaults now carry the family, body size and line spacing, and `w:pgMar` follows the margin control — all scaled from Word's original baselines so the default output is unchanged |
+| `tests/regression.spec.js` | changed | New `design customization` group of six tests |
+| `tests/export.spec.js` | changed | New `design customization in exports` group of three tests, including a pin on the pre-feature export hashes |
+| `DESIGN-CUSTOMIZATION.md` | added | How the panel works, the token mechanism, and the traps below |
+| `README.md`, `CHANGELOG.md`, `DOCUMENTATION.md` | changed | Feature bullet, this section, and the new state keys |
+
+Three traps, all found by measuring:
+
+- **`em` was the wrong unit.** Sizes converted to `em` compound through nesting, so
+  Creative's item meta rendered at 11.07px instead of 11.00px. Multiplying each
+  original px literal by one unitless scale cannot compound, and the scale is
+  exactly 1 at the default, so PDF/SVG/PNG stay byte-identical until the user
+  actually changes something.
+- **Inline custom properties beat `.sheet-export`.** The exporters re-declare the
+  spacing tokens for a tighter print rhythm; writing every token inline replaced
+  that rhythm even at the defaults. `applyDesign()` now writes a property only when
+  it differs from its default.
+- **Word's baselines are not the sheet's.** Deriving `w:sz`/`w:line` from px values
+  changed every existing Word export. Both now scale from Word's own originals
+  (21 half-points, 276 line), so an untouched design reproduces the old file.
+
+---
+
 ## v1.14 — full-screen preview
 
 A **Preview** button in the top bar shows the resume at real A4 size in the same

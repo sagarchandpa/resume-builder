@@ -5,6 +5,7 @@
    that actually landed on disk. Nothing here asserts that "a button exists".
    ========================================================================== */
 const { test, expect } = require('@playwright/test');
+const crypto = require('crypto');
 const {
   openWithSample, openBlank, exportAs, loadLongResume,
   isPng, pngSize, isPdf, pdfPageCount, isZip, readZip, isSvg
@@ -291,6 +292,101 @@ test.describe('multi-page handling', () => {
     });
 
     expect(check.straddling).toEqual([]);
+  });
+});
+
+test.describe('design customization in exports', () => {
+  /* A deliberately non-default design, applied through the saved state. */
+  const applyDesign = async (page) => {
+    await page.evaluate(() => {
+      const KEY = 'resume-builder:data:v1';
+      const data = JSON.parse(localStorage.getItem(KEY));
+      data.design = {
+        font: 'serif', bodySize: 16, headingSize: 13,
+        lineHeight: 1.8, sectionGap: 26, itemGap: 18, margin: 72
+      };
+      data.accent = '#0f766e';
+      localStorage.setItem(KEY, JSON.stringify(data));
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForTimeout(400);
+  };
+
+  test('Word carries the font, margins, size and line spacing', async ({ page }) => {
+    await openWithSample(page);
+    const base = await exportAs(page, 'docx');
+    const baseZip = readZip(base.buffer);
+    const baseDoc = baseZip['word/document.xml'].toString('utf8');
+    console.log('default  pgMar:', (baseDoc.match(/<w:pgMar[^>]*>/) || [])[0]);
+
+    await applyDesign(page);
+    const f = await exportAs(page, 'docx');
+    const zip = readZip(f.buffer);
+    const doc = zip['word/document.xml'].toString('utf8');
+    const sty = zip['word/styles.xml'].toString('utf8');
+
+    const font = (sty.match(/w:rFonts w:ascii="([^"]+)"/) || [])[1];
+    const sz = parseInt((sty.match(/<w:sz w:val="(\d+)"/) || [])[1], 10);
+    const line = parseInt((sty.match(/w:line="(\d+)"/) || [])[1], 10);
+    const pgMar = (doc.match(/<w:pgMar[^>]*>/) || [])[0];
+    console.log('custom   font:', font, '| sz:', sz, '| line:', line);
+    console.log('custom   pgMar:', pgMar);
+
+    expect(font).toBe('Georgia');
+    /* 16px vs the 13.5px default, over a 21 half-point baseline. */
+    expect(sz).toBe(Math.round(21 * (16 / 13.5)));
+    /* 1.8 vs the 1.55 default, over a 276 baseline. */
+    expect(line).toBe(Math.round(276 * (1.8 / 1.55)));
+    /* A larger page margin insets the page further, so the twips go up. */
+    const baseTop = parseInt((baseDoc.match(/w:pgMar w:top="(\d+)"/) || [])[1], 10);
+    const newTop = parseInt((pgMar.match(/w:top="(\d+)"/) || [])[1], 10);
+    console.log('top margin twips:', baseTop, '->', newTop);
+    expect(newTop).toBeGreaterThan(baseTop);
+    expect(newTop).toBe(Math.round(907 * (72 / 54)));
+  });
+
+  test('vector formats and the accent follow the design', async ({ page }) => {
+    await openWithSample(page);
+    const baseSvg = await exportAs(page, 'svg');
+    const baseText = baseSvg.buffer.toString('utf8');
+
+    await applyDesign(page);
+    const svg = await exportAs(page, 'svg');
+    const text = svg.buffer.toString('utf8');
+
+    console.log('svg size:', baseSvg.size, '->', svg.size);
+    expect(text).not.toBe(baseText);
+    /* the chosen accent reaches the file */
+    expect(text.toLowerCase()).toContain('#0f766e');
+    /* and the chosen family does too */
+    expect(text).toContain('Georgia');
+
+    /* PNG and PDF must still be produced and still be valid files. */
+    const png = await exportAs(page, 'png');
+    expect(isPng(png.buffer)).toBe(true);
+    const pdf = await exportAs(page, 'pdf');
+    expect(isPdf(pdf.buffer)).toBe(true);
+    expect(pdfPageCount(pdf.buffer)).toBeGreaterThan(0);
+  });
+
+  test('the default design leaves every export untouched', async ({ page }) => {
+    /* Regression guard: customization must not change the default rendering.
+       The hashes below are the pre-customization output for the sample resume;
+       the vector formats are deterministic, so they must match exactly. The
+       DOCX is a ZIP and stamps its own creation time, so its content parts are
+       compared instead. */
+    await openWithSample(page);
+    const svg = await exportAs(page, 'svg');
+    expect(crypto.createHash('sha256').update(svg.buffer).digest('hex'))
+      .toBe('c43b01d7831b40ec609e981cf8fb179ef74e34b4967f62895b67ab9bf89e3b51');
+    const png = await exportAs(page, 'png');
+    expect(crypto.createHash('sha256').update(png.buffer).digest('hex'))
+      .toBe('8dd705a19fadfc821e31d19d2b660d303cb4bd269d85d966102be2c83a964f27');
+
+    const docx = await exportAs(page, 'docx');
+    const zip = readZip(docx.buffer);
+    expect(crypto.createHash('sha256').update(zip['word/styles.xml']).digest('hex'))
+      .toBe('be6d6d9f853fc731fe8e23913bad87953e8716e4a793318ae6a4363f67be7232');
   });
 });
 

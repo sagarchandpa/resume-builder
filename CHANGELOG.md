@@ -10,6 +10,27 @@
 
 ---
 
+## v1.15a — feature documentation
+
+The three features added since the last documentation pass had no file of their
+own: they existed only inside `CHANGELOG.md` and `DOCUMENTATION.md`. Every other
+sizeable feature in this project (dark mode, paper views, exports, packaging) has
+its own document, so these now match.
+
+| File | Status | What changed |
+| --- | --- | --- |
+| `SECTION-ORDERING.md` | added | `sectionOrder` and its repair rule, the `parts` map in `renderResume()`, the drag/keyboard interaction, the focus trap in `syncSectionOrderToDom()`, and why DOCX is the only exporter needing order code |
+| `SCROLLING.md` | added | The viewport shell and both scroll boundaries, the `min-height: 0` and `flex: 0 0 auto` traps, the scrollbar token set, and the `::-webkit-scrollbar` vs `scrollbar-color` engine split |
+| `PREVIEW.md` | added | Why the preview is an in-page layer, how the sheet is copied, focus handling, and the print hide-list |
+| `README.md` | changed | Project tree lists the four feature documents; the ordering, scrolling and preview bullets link to them |
+| `DOCUMENTATION.md` | changed | A feature-document index so the set is discoverable from one place |
+| `CHANGELOG.md` | changed | This section |
+
+No application code changed. `DARK-MODE.md`, `PAPER-VIEWS.md`, `EXPORTS.md`,
+`PACKAGING.md` and `PROJECT_REPORT.md` are untouched.
+
+---
+
 ## v1.15 — resume design customization
 
 A **Design** panel controls the sheet's typography, colour and spacing, with the

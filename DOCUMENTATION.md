@@ -481,6 +481,20 @@ To preview what a new dark-mode colour looks like, add the override in the
 `:root[data-theme="dark"]` block rather than adding a `[data-theme]` selector
 next to the component.
 
+### Feature documents
+
+Each sizeable feature has its own file beside this one:
+
+| File | Covers |
+| --- | --- |
+| [`DESIGN-CUSTOMIZATION.md`](DESIGN-CUSTOMIZATION.md) | the Design panel, sheet tokens, template ratios, Word mapping |
+| [`SECTION-ORDERING.md`](SECTION-ORDERING.md) | `sectionOrder`, drag and keyboard reordering, DOCX order |
+| [`SCROLLING.md`](SCROLLING.md) | the viewport shell, both scroll boundaries, scrollbar styling |
+| [`PREVIEW.md`](PREVIEW.md) | the full-screen preview overlay |
+| [`DARK-MODE.md`](DARK-MODE.md) | dark mode |
+| [`PAPER-VIEWS.md`](PAPER-VIEWS.md) | paper views and the export guarantee |
+| [`EXPORTS.md`](EXPORTS.md) | the four export formats |
+
 ### Design customization
 
 The Design panel, its token mechanism and the export rules are documented

@@ -44,6 +44,7 @@ Below 1020px the settings and actions wrap onto their own rows, and below 560px
   press ↑ / ↓, to arrange Summary, Experience, Education, Skills and Projects in any
   order. The order is stored with the resume, applies to every template, and carries
   through to the Word export. Personal details stays pinned at the top.
+  Details in [`SECTION-ORDERING.md`](SECTION-ORDERING.md).
 - **Custom accent colours** — a colour picker drives the template's highlight
   colour. The choice is stored with the resume, not with the interface theme.
 - **Repeatable sections** — add or remove any number of work experience,
@@ -56,11 +57,13 @@ Below 1020px the settings and actions wrap onto their own rows, and below 560px
 - **Full-screen preview** — a **Preview** button (or the `P` key) opens the resume at
   real A4 size over the current window, with no new tab and no popup. Esc, the ✕ or
   a click outside closes it; there is a Download PDF button inside it too.
+  Details in [`PREVIEW.md`](PREVIEW.md).
 - **Independent panel scrolling** — the editor and the resume preview each scroll
   on their own inside a viewport-height shell, so reading a long resume never moves
   the form and editing a long form never moves the sheet. Scrollbars are a custom
   slim style that follows the light and dark palettes. Below 900 px the app hands
   scrolling back to the page and the panels stack.
+  Details in [`SCROLLING.md`](SCROLLING.md).
 - **Dark mode** — a top-bar switch with a full dark palette. Follows the OS
   preference until you choose explicitly, then remembers your choice.
   `Ctrl/Cmd + Shift + D` toggles it. See [`DARK-MODE.md`](DARK-MODE.md).
@@ -226,6 +229,12 @@ resume-builder/
 ├── DARK-MODE.md                dark mode: how it works, change map
 ├── PAPER-VIEWS.md              paper views: tokens, export guarantee, tests
 ├── EXPORTS.md                  the four export formats: how they work, limits
+├── DESIGN-CUSTOMIZATION.md     the Design panel: tokens, templates, Word mapping
+├── SECTION-ORDERING.md         reordering sections: data model, DnD, key path
+├── SCROLLING.md                the viewport shell, both scroll boundaries,
+│                               scrollbar styling and its engine split
+├── PREVIEW.md                  full-screen preview: why a layer, copying the
+│                               sheet, focus handling, print safety
 ├── PACKAGING.md                Full Project ZIP contract
 ├── LICENSE                     MIT License
 ├── tests/                      Playwright export + regression tests (dev only)

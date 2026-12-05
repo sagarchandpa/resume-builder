@@ -394,10 +394,20 @@
        default order for older data, and append anything the order omits. */
     var order = Array.isArray(state.sectionOrder) ? state.sectionOrder.slice() : [];
     ORDER.forEach(function (key) { if (order.indexOf(key) === -1) order.push(key); });
+
+    /* Sections the user has hidden are skipped entirely — no heading, no body, no
+       spacing. This is the only export path that needs to know about visibility:
+       the PDF, SVG and PNG writers measure a clone of #resume, which already
+       omits hidden sections. */
+    var hidden = Array.isArray(state.sectionHidden) ? state.sectionHidden : [];
     order.forEach(function (key) {
+      if (hidden.indexOf(key) !== -1) return;
       if (BUILDERS[key]) BUILDERS[key]();
     });
 
+    /* The header block is always pushed, so this can only fire if something
+       upstream is broken. Hiding every section still leaves the name and contact
+       details, which is a legitimate one-block document. */
     if (!blocks.length) {
       throw new Error('Nothing to export — the resume is empty.');
     }

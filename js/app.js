@@ -181,7 +181,13 @@
       /* Presentation order of the resume sections. Kept in the data so it is
          saved and exported with the resume, but it describes arrangement only —
          no section content lives here. */
-      sectionOrder: DEFAULT_SECTION_ORDER.slice()
+      sectionOrder: DEFAULT_SECTION_ORDER.slice(),
+
+      /* Sections hidden from the resume, by key. Keys only — never content — so
+         hiding a section is structurally incapable of losing anything. An empty
+         array is "everything visible", which is also what an older save means
+         when it has no such key at all. */
+      sectionHidden: []
     };
   }
 
@@ -203,6 +209,11 @@
        order is missing so a resume can never lose a section by reordering. */
     merged.sectionOrder = sanitizeOrder(merged.sectionOrder);
 
+    /* Hidden sections: same treatment. Unknown keys and duplicates are
+       dropped, so a hand-edited file cannot smuggle one in. Absent means
+       nothing is hidden — older saves need no migration. */
+    merged.sectionHidden = sanitizeHidden(merged.sectionHidden);
+
     /* Older saves and imports have no design block at all; fill the defaults
        and repair anything out of range, so a hand-edited file or a save from an
        earlier version still loads with a sane design. */
@@ -223,6 +234,48 @@
       if (seen.indexOf(key) === -1) seen.push(key);
     });
     return seen;
+  }
+
+  /** Keep only known section keys, de-duplicated. Never touches their content. */
+  function sanitizeHidden(list) {
+    const seen = [];
+    (Array.isArray(list) ? list : []).forEach(function (key) {
+      if (DEFAULT_SECTION_ORDER.indexOf(key) !== -1 && seen.indexOf(key) === -1) {
+        seen.push(key);
+      }
+    });
+    return seen;
+  }
+
+  /** True when the section should not appear on the resume. */
+  function isHidden(key) {
+    return (state.sectionHidden || []).indexOf(key) !== -1;
+  }
+
+  /** Accessible names and titles for the five visibility toggles. */
+  const SECTION_LABELS = {
+    summary: 'Summary',
+    experience: 'Experience',
+    education: 'Education',
+    skills: 'Skills',
+    projects: 'Projects'
+  };
+
+  /** Reflect state.sectionHidden onto the five cards. No re-render, no save. */
+  function syncVisibilityToDom() {
+    els.sectionCards.forEach(function (card) {
+      const key = card.dataset.section;
+      const hidden = isHidden(key);
+      const label = SECTION_LABELS[key] || key;
+
+      card.classList.toggle('is-hidden', hidden);
+
+      const toggle = card.querySelector('[data-vis-toggle]');
+      if (!toggle) return;
+      toggle.setAttribute('aria-pressed', hidden ? 'true' : 'false');
+      toggle.setAttribute('aria-label', (hidden ? 'Show ' : 'Hide ') + label);
+      toggle.title = (hidden ? 'Show ' : 'Hide ') + label + ' on the resume';
+    });
   }
 
   let state = blankResume();
@@ -586,7 +639,12 @@
       projects: section('Projects', renderProjects(state.projects))
     };
 
+    /* Hidden sections are omitted entirely rather than hidden with CSS: a
+       .res-section left in place would still carry its margin-top and leave a
+       gap. Omitting also means the exporters, which clone this element, cannot
+       pick a hidden section up by accident. */
     const orderedBody = (state.sectionOrder || DEFAULT_SECTION_ORDER)
+      .filter(function (key) { return !isHidden(key); })
       .map(function (key) { return parts[key] || ''; })
       .join('');
 
@@ -754,6 +812,7 @@
     els.templateSelect.value = state.template || 'classic';
     syncTemplateChips();
     syncSectionOrderToDom();
+    syncVisibilityToDom();
     if (window.ResumeDesign) window.ResumeDesign.sync();
     els.accentInput.value = state.accent || '#2563eb';
 
@@ -987,6 +1046,55 @@
       }
     });
   });
+
+  /* ----------------------------------------------------------------------
+     Section visibility
+
+     Each section can be hidden from the resume without touching its content.
+     The list of hidden keys lives in state.sectionHidden; state.sectionOrder is
+     never written here, so a hidden section keeps its place and comes back to
+     exactly where it was.
+
+     The toggle is a <button> inside the card's <summary>, so the click must not
+     reach the summary — otherwise hiding a section would also expand or collapse
+     its card. That is the same trap the drag grip deals with.
+     ---------------------------------------------------------------------- */
+
+  /** Hide or show one section, then re-render and save. */
+  function setSectionHidden(key, hidden) {
+    const list = sanitizeHidden(state.sectionHidden);
+    const at = list.indexOf(key);
+
+    if (hidden && at === -1) list.push(key);
+    if (!hidden && at !== -1) list.splice(at, 1);
+
+    state.sectionHidden = list;
+    syncVisibilityToDom();
+    renderResume();
+    save();
+  }
+
+  els.sectionCards.forEach(function (card) {
+    const toggle = card.querySelector('[data-vis-toggle]');
+    if (!toggle) return;
+
+    /* Keep the toggle from reaching <summary>: the card must not open or close
+       just because its section was hidden or shown. */
+    toggle.addEventListener('click', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      const key = card.dataset.section;
+      setSectionHidden(key, !isHidden(key));
+    });
+
+    /* Space and Enter are handled by the browser for a real <button>; only the
+       summary's own keyboard behaviour needs blocking. */
+    toggle.addEventListener('keydown', function (event) {
+      event.stopPropagation();
+    });
+  });
+
+  syncVisibilityToDom();
 
   els.accentInput.addEventListener('input', function () {
     state.accent = els.accentInput.value;

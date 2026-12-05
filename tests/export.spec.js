@@ -295,6 +295,126 @@ test.describe('multi-page handling', () => {
   });
 });
 
+test.describe('section visibility in exports', () => {
+  /* Hides one section through its toggle and waits for the preview to settle. */
+  const hide = async (page, key) => {
+    await page.click(`[data-vis-toggle="${key}"]`);
+    await page.waitForTimeout(250);
+  };
+
+  test('Word omits a hidden section entirely', async ({ page }) => {
+    await openWithSample(page);
+
+    const base = await exportAs(page, 'docx');
+    const baseDoc = readZip(base.buffer)['word/document.xml'].toString('utf8');
+    expect(baseDoc).toContain('EXPERIENCE');
+    expect(baseDoc).toContain('EDUCATION');
+
+    await hide(page, 'experience');
+    const f = await exportAs(page, 'docx');
+    const doc = readZip(f.buffer)['word/document.xml'].toString('utf8');
+
+    /* The heading and the item text are gone. Note: "Front-End Developer" would be
+       a false positive here — it is also the applicant's job title in the header,
+       which is not part of the Experience section. */
+    expect(doc).not.toContain('EXPERIENCE');
+    expect(doc).not.toContain('Building and maintaining responsive web interfaces');
+    /* and nothing else was disturbed */
+    expect(doc).toContain('EDUCATION');
+    expect(doc).toContain('SKILLS');
+  });
+
+  test('SVG omits a hidden section, PDF and PNG stay valid', async ({ page }) => {
+    await openWithSample(page);
+
+    /* Section titles are uppercased by CSS, and the exporters serialise computed
+       style, so the SVG carries EXPERIENCE — not "Experience". */
+    const baseSvg = (await exportAs(page, 'svg')).buffer.toString('utf8');
+    expect(baseSvg).toContain('>EXPERIENCE<');
+    expect(baseSvg).toContain('>EDUCATION<');
+
+    await hide(page, 'experience');
+
+    const svg = (await exportAs(page, 'svg')).buffer.toString('utf8');
+    expect(svg).not.toContain('>EXPERIENCE<');
+    expect(svg).not.toContain('Building and maintaining responsive web interfaces');
+    /* the rest of the resume is untouched */
+    expect(svg).toContain('>EDUCATION<');
+    expect(svg).toContain('>SKILLS<');
+
+    const pdf = await exportAs(page, 'pdf');
+    expect(isPdf(pdf.buffer)).toBe(true);
+    expect(pdfPageCount(pdf.buffer)).toBeGreaterThan(0);
+
+    const png = await exportAs(page, 'png');
+    expect(isPng(png.buffer)).toBe(true);
+  });
+
+  test('hiding every section still exports the header', async ({ page }) => {
+    await openWithSample(page);
+
+    for (const key of ['summary', 'experience', 'education', 'skills', 'projects']) {
+      await hide(page, key);
+    }
+
+    /* no body sections left on the sheet, but the name and contact remain */
+    expect(await page.$$eval('#resume .res-section', els => els.length)).toBe(0);
+    expect(await page.$eval('#resume .res-name', e => e.textContent.trim()))
+      .toBe('Sagar Chandpa');
+
+    const docx = await exportAs(page, 'docx');
+    const doc = readZip(docx.buffer)['word/document.xml'].toString('utf8');
+    expect(doc).toContain('Sagar Chandpa');
+    /* a header-only document is legitimate: no section headings at all */
+    expect(doc).not.toContain('EXPERIENCE');
+    expect(doc).not.toContain('EDUCATION');
+
+    const svg = (await exportAs(page, 'svg')).buffer.toString('utf8');
+    expect(svg).toContain('Sagar Chandpa');
+    expect(svg).not.toContain('>EXPERIENCE<');
+
+    expect(isPdf((await exportAs(page, 'pdf')).buffer)).toBe(true);
+    expect(isPng((await exportAs(page, 'png')).buffer)).toBe(true);
+  });
+
+  test('nothing hidden reproduces the previous export byte for byte', async ({ page }) => {
+    /* Regression guard: the visibility feature must be inert at its default.
+       These are the pinned hashes from before it existed. */
+    await openWithSample(page);
+
+    const svg = await exportAs(page, 'svg');
+    expect(crypto.createHash('sha256').update(svg.buffer).digest('hex'))
+      .toBe('c43b01d7831b40ec609e981cf8fb179ef74e34b4967f62895b67ab9bf89e3b51');
+
+    const png = await exportAs(page, 'png');
+    expect(crypto.createHash('sha256').update(png.buffer).digest('hex'))
+      .toBe('8dd705a19fadfc821e31d19d2b660d303cb4bd269d85d966102be2c83a964f27');
+
+    const docx = await exportAs(page, 'docx');
+    const zip = readZip(docx.buffer);
+    expect(crypto.createHash('sha256').update(zip['word/document.xml']).digest('hex'))
+      .toBe('529844cfe8a0d4dbffc544fc0159519a942a571596546690859ff62d9bdda645');
+  });
+
+  test('a hidden section comes back in its place in the export', async ({ page }) => {
+    await openWithSample(page);
+
+    const headingOrder = (xml) => (xml.match(/>([A-Z]{5,})\s*<\/w:t>/g) || [])
+      .map(m => m.replace(/[<>]/g, '').replace(/\/w:t$/, '').trim())
+      .filter(t => ['SUMMARY', 'EXPERIENCE', 'EDUCATION', 'SKILLS', 'PROJECTS'].includes(t));
+
+    await hide(page, 'education');
+    let doc = readZip((await exportAs(page, 'docx')).buffer)['word/document.xml'].toString('utf8');
+    expect(headingOrder(doc)).toEqual(['SUMMARY', 'EXPERIENCE', 'SKILLS', 'PROJECTS']);
+
+    await page.click('[data-vis-toggle="education"]');
+    await page.waitForTimeout(250);
+    doc = readZip((await exportAs(page, 'docx')).buffer)['word/document.xml'].toString('utf8');
+    /* back between Experience and Skills - its configured position, not the end */
+    expect(headingOrder(doc)).toEqual(['SUMMARY', 'EXPERIENCE', 'EDUCATION', 'SKILLS', 'PROJECTS']);
+  });
+});
+
 test.describe('design customization in exports', () => {
   /* A deliberately non-default design, applied through the saved state. */
   const applyDesign = async (page) => {

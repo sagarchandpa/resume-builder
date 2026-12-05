@@ -40,6 +40,11 @@ Below 1020px the settings and actions wrap onto their own rows, and below 560px
   section) and **Compact** (dense, built to fit one page). Templates change
   presentation only — the same resume data drives every one, and all four export
   formats follow the selected template.
+- **Hide any section** — the eye in a section header takes that section off the
+  resume without touching its content. The card stays in the editor, dimmed but
+  fully editable, and one click brings it back to its original position. Hidden
+  sections are left out of the preview and of all four exports, with no gap left
+  behind. Details in [`docs/SECTION-VISIBILITY.md`](docs/SECTION-VISIBILITY.md).
 - **Reorderable sections** — drag the grip in a section header, or focus it and
   press ↑ / ↓, to arrange Summary, Experience, Education, Skills and Projects in any
   order. The order is stored with the resume, applies to every template, and carries
@@ -224,6 +229,7 @@ resume-builder/
 │   │                           extension guide (+ how to add a format)
 │   ├── DESIGN-CUSTOMIZATION.md the Design panel: tokens, templates, Word mapping
 │   ├── SECTION-ORDERING.md     reordering sections: data model, DnD, key path
+│   ├── SECTION-VISIBILITY.md   hiding sections: data model, editor, exports
 │   ├── SCROLLING.md            the viewport shell, both scroll boundaries,
 │   │                           scrollbar styling and its engine split
 │   ├── PREVIEW.md              full-screen preview: why a layer, copying the

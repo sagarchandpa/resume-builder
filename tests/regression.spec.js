@@ -250,6 +250,260 @@ test.describe('editor', () => {
   });
 });
 
+test.describe('section visibility', () => {
+  const titles = (page) => page.$$eval('#resume .res-section-title',
+    els => els.map(e => e.textContent.trim()));
+
+  const ALL = ['Summary', 'Experience', 'Education', 'Skills', 'Projects'];
+
+  test('every section can be hidden and restored independently', async ({ page }) => {
+    await openWithSample(page);
+    expect(await titles(page)).toEqual(ALL);
+
+    for (const key of ['summary', 'experience', 'education', 'skills', 'projects']) {
+      await page.click(`[data-vis-toggle="${key}"]`);
+      await page.waitForTimeout(120);
+      const remaining = await titles(page);
+      expect(remaining.length).toBe(ALL.length - 1);
+      /* the toggle reports its own state, and the card shows it */
+      await expect(page.locator(`[data-vis-toggle="${key}"]`)).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator(`[data-vis-toggle="${key}"]`)).toHaveAttribute('aria-label', /^Show /);
+      await expect(page.locator(`[data-section="${key}"]`)).toHaveClass(/is-hidden/);
+
+      /* one click brings it back */
+      await page.click(`[data-vis-toggle="${key}"]`);
+      await page.waitForTimeout(120);
+      expect(await titles(page)).toEqual(ALL);
+      await expect(page.locator(`[data-vis-toggle="${key}"]`)).toHaveAttribute('aria-pressed', 'false');
+      await expect(page.locator(`[data-section="${key}"]`)).not.toHaveClass(/is-hidden/);
+    }
+  });
+
+  test('the hidden section keeps its content and stays editable', async ({ page }) => {
+    await openWithSample(page);
+
+    /* count what a hidden section holds, then hide it */
+    const before = await page.$$eval('#resume .res-section .res-item-title',
+      els => els.map(e => e.textContent.trim()));
+
+    await page.click('[data-vis-toggle="experience"]');
+    await page.waitForTimeout(200);
+
+    /* its card is still there, still open, and every field is still editable */
+    const card = page.locator('[data-section="experience"]');
+    await expect(card).toBeVisible();
+    expect(await card.evaluate(el => el.open)).toBe(true);
+    const field = card.locator('[data-index-field="role"]').first();
+    await expect(field).toBeEnabled();
+
+    /* Edit the hidden section's first item, replacing that item's title. */
+    const original = await field.inputValue();
+    expect(original.length).toBeGreaterThan(0);
+    await field.fill('Hidden Role Edited While Invisible');
+    await page.waitForTimeout(250);
+
+    /* While still hidden it must NOT be on the sheet. */
+    expect(await page.$$eval('#resume .res-section-title',
+      els => els.map(e => e.textContent.trim()))).not.toContain('Experience');
+
+    /* Show it: the edit made while invisible is there. */
+    await page.click('[data-vis-toggle="experience"]');
+    await expect.poll(() => page.$$eval('#resume .res-item-title',
+      els => els.map(e => e.textContent.trim())))
+      .toContain('Hidden Role Edited While Invisible');
+
+    /* Nothing was lost: same number of items, and every other title survived. */
+    const after = await page.$$eval('#resume .res-section .res-item-title',
+      els => els.map(e => e.textContent.trim()));
+    expect(after.length).toBe(before.length);
+    before.filter(t => t !== original).forEach(function (title) {
+      expect(after).toContain(title);
+    });
+  });
+
+  test('clicking the eye does not open or close the card', async ({ page }) => {
+    await openWithSample(page);
+    const card = page.locator('[data-section="education"]');
+
+    /* the card starts open; hiding must not collapse it, showing must not expand it */
+    expect(await card.evaluate(el => el.open)).toBe(true);
+    await page.click('[data-vis-toggle="education"]');
+    await page.waitForTimeout(150);
+    expect(await card.evaluate(el => el.open)).toBe(true);
+
+    /* collapse it, then toggle visibility twice: it must stay collapsed */
+    await card.locator('summary').click();
+    await page.waitForTimeout(150);
+    expect(await card.evaluate(el => el.open)).toBe(false);
+    await page.click('[data-vis-toggle="education"]');
+    await page.click('[data-vis-toggle="education"]');
+    await page.waitForTimeout(150);
+    expect(await card.evaluate(el => el.open)).toBe(false);
+  });
+
+  test('a hidden section leaves no gap on the sheet', async ({ page }) => {
+    await openWithSample(page);
+
+    /* Vertical space between consecutive sections, measured on the real sheet. */
+    const gaps = () => page.evaluate(() => {
+      const s = [...document.querySelectorAll('#resume .res-section')];
+      return s.slice(1).map((el, i) =>
+        +(el.getBoundingClientRect().top - s[i].getBoundingClientRect().bottom).toFixed(2));
+    });
+
+    const before = await gaps();
+    expect(before.length).toBe(4);
+
+    await page.click('[data-vis-toggle="education"]');
+    await page.waitForTimeout(250);
+
+    const after = await gaps();
+    /* one section fewer, and the surviving gaps are unchanged - a section left in
+       place with visibility:hidden would keep its margin-top and show up here */
+    expect(after.length).toBe(3);
+    expect(after).toEqual(before.slice(0, 3));
+    expect(after.every(g => g === before[0])).toBe(true);
+  });
+
+  test('a hidden section returns to its configured position', async ({ page }) => {
+    await openWithSample(page);
+
+    /* put Education between Experience and Skills, then hide it */
+    await page.evaluate(() => {
+      const grip = document.querySelector('[data-drag-handle="education"]');
+      const card = document.querySelector('[data-section="experience"]');
+      const dt = new DataTransfer();
+      grip.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+      const box = card.getBoundingClientRect();
+      card.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true,
+        dataTransfer: dt, clientX: box.left + 10, clientY: box.bottom - 5 }));
+      card.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true,
+        dataTransfer: dt, clientX: box.left + 10, clientY: box.bottom - 5 }));
+    });
+    await page.waitForTimeout(300);
+    expect(await titles(page)).toEqual(['Summary', 'Experience', 'Education', 'Skills', 'Projects']);
+
+    await page.click('[data-vis-toggle="education"]');
+    await page.waitForTimeout(200);
+    expect(await titles(page)).toEqual(['Summary', 'Experience', 'Skills', 'Projects']);
+
+    /* the order itself was never rewritten (saving is debounced: poll) */
+    await expect.poll(() => page.evaluate(() =>
+      JSON.parse(localStorage.getItem('resume-builder:data:v1')).sectionOrder))
+      .toEqual(['summary', 'experience', 'education', 'skills', 'projects']);
+
+    await page.click('[data-vis-toggle="education"]');
+    await expect.poll(() => titles(page))
+      .toEqual(['Summary', 'Experience', 'Education', 'Skills', 'Projects']);
+  });
+
+  test('reordering still works while a section is hidden', async ({ page }) => {
+    await openWithSample(page);
+    await page.click('[data-vis-toggle="summary"]');
+    await page.waitForTimeout(200);
+
+    await page.evaluate(() => {
+      const grip = document.querySelector('[data-drag-handle="projects"]');
+      const card = document.querySelector('[data-section="experience"]');
+      const dt = new DataTransfer();
+      grip.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+      const box = card.getBoundingClientRect();
+      /* Upper half => drop before Experience. The drop handler reads the
+         before/after decision from the class dragover sets, so the dragover has
+         to be dispatched first - a bare drop always lands "after". */
+      card.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true,
+        dataTransfer: dt, clientX: box.left + 10, clientY: box.top + 5 }));
+      card.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true,
+        dataTransfer: dt, clientX: box.left + 10, clientY: box.top + 5 }));
+    });
+    await page.waitForTimeout(300);
+
+    expect(await titles(page)).toEqual(['Projects', 'Experience', 'Education', 'Skills']);
+
+    /* and the hidden Summary is still in the order, just not on the sheet.
+       Saving is debounced, so poll rather than reading storage immediately. */
+    await expect.poll(() => page.evaluate(() =>
+      JSON.parse(localStorage.getItem('resume-builder:data:v1')).sectionOrder))
+      .toEqual(['summary', 'projects', 'experience', 'education', 'skills']);
+  });
+
+  test('visibility survives a reload and old saves load fully visible', async ({ page }) => {
+    await openWithSample(page);
+    await page.click('[data-vis-toggle="skills"]');
+    await page.click('[data-vis-toggle="projects"]');
+    await expect.poll(() => page.evaluate(() =>
+      JSON.parse(localStorage.getItem('resume-builder:data:v1')).sectionHidden))
+      .toEqual(['skills', 'projects']);
+
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForTimeout(400);
+    expect(await titles(page)).toEqual(['Summary', 'Experience', 'Education']);
+    await expect(page.locator('[data-section="skills"]')).toHaveClass(/is-hidden/);
+
+    /* a save written before this feature existed has no sectionHidden key */
+    await page.evaluate(() => {
+      const key = 'resume-builder:data:v1';
+      const data = JSON.parse(localStorage.getItem(key));
+      delete data.sectionHidden;
+      localStorage.setItem(key, JSON.stringify(data));
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForTimeout(400);
+    expect(await titles(page)).toEqual(ALL);
+
+    /* Saving is debounced, so the repaired state lands in storage a moment after
+       the first edit - poll rather than reading it straight away. */
+    await page.click('[data-vis-toggle="summary"]');
+    await expect.poll(() => page.evaluate(() =>
+      JSON.parse(localStorage.getItem('resume-builder:data:v1')).sectionHidden))
+      .toEqual(['summary']);
+  });
+
+  test('all five templates honour visibility', async ({ page }) => {
+    await openWithSample(page);
+    const templates = ['modern', 'minimal', 'classic', 'creative', 'compact'];
+
+    for (const tpl of templates) {
+      await page.selectOption('#template-select', tpl);
+      await page.waitForTimeout(150);
+      await expect(page.locator('#resume')).toHaveClass(new RegExp('template-' + tpl));
+
+      const all = await titles(page);
+      expect(all.length).toBe(5);
+
+      await page.click('[data-vis-toggle="education"]');
+      await page.waitForTimeout(150);
+      const visible = await titles(page);
+      expect(visible).toEqual(all.filter(t => t !== 'Education'));
+
+      await page.click('[data-vis-toggle="education"]');
+      await expect.poll(() => titles(page)).toEqual(all);
+    }
+  });
+
+  test('hiding a section does not touch ordering, content or the design', async ({ page }) => {
+    await openWithSample(page);
+    const read = () => page.evaluate(() => {
+      const d = JSON.parse(localStorage.getItem('resume-builder:data:v1'));
+      return { order: d.sectionOrder, experience: d.experience.length,
+               summary: d.summary.length, design: d.design };
+    });
+    const before = await read();
+    expect(before.design.margin).toBe(54);
+
+    for (const key of ['summary', 'experience', 'education', 'skills', 'projects']) {
+      await page.click(`[data-vis-toggle="${key}"]`);
+    }
+    await page.waitForTimeout(350);
+
+    const after = await read();
+    expect(after.order).toEqual(before.order);
+    expect(after.experience).toBe(before.experience);
+    expect(after.summary).toBe(before.summary);
+    expect(after.design).toEqual(before.design);
+  });
+});
+
 test.describe('design customization', () => {
   const sheet = (page) => page.evaluate(() => {
     const r = document.querySelector('#resume');

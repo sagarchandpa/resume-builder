@@ -23,6 +23,7 @@ ruled out, how it is tested, and what was not verified.
 | --- | --- |
 | [`DESIGN-CUSTOMIZATION.md`](DESIGN-CUSTOMIZATION.md) | The Design panel: fonts, sizes, palettes, spacing, page margin, and how each export follows them |
 | [`SECTION-ORDERING.md`](SECTION-ORDERING.md) | Dragging or keying the five body sections into any order |
+| [`SECTION-VISIBILITY.md`](SECTION-VISIBILITY.md) | Hiding a section from the resume without deleting its content |
 | [`SCROLLING.md`](SCROLLING.md) | The viewport shell, both scroll boundaries, and the custom scrollbar |
 | [`PREVIEW.md`](PREVIEW.md) | The full-screen A4 preview layer |
 | [`DARK-MODE.md`](DARK-MODE.md) | The interface theme, and what dark mode deliberately does not touch |

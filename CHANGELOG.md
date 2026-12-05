@@ -10,6 +10,53 @@
 
 ---
 
+## v1.16 — section visibility
+
+Every resume section can now be hidden from the resume without deleting anything.
+The eye in a section header toggles it; the card stays in the editor, dimmed but
+fully editable, and comes back to its original position when shown again.
+
+| File | Status | What changed |
+| --- | --- | --- |
+| `js/app.js` | changed | `sectionHidden: []` on a blank resume and in `normalize()`, repaired by a new `sanitizeHidden()`; `isHidden()`; `renderResume()` filters hidden keys out of the ordered body; `syncVisibilityToDom()` reflects the state onto the five cards; `setSectionHidden()` is the single path behind both hide and show; the toggle is wired up beside the ordering module, with `stopPropagation()` so the click never reaches the card's `<summary>`; `syncFormFromState()` re-syncs the cards after an import |
+| `index.html` | changed | One eye `<button>` added to each of the five section card headers, beside the existing drag grip, carrying `aria-pressed` and an open/struck-through eye |
+| `css/style.css` | changed | `.vis-toggle` geometry and the stacked-glyph swap; `.card.is-hidden` — dimmed header, dashed left edge, `HIDDEN` badge, background tint, body left at full contrast; `grid-area` goes on the spans, not the svg (see below) |
+| `js/export-docx.js` | changed | The section-order loop skips hidden keys; the `Nothing to export` guard is documented as unreachable, because the header block is always emitted |
+| `tests/regression.spec.js` | changed | New `section visibility` group of nine tests |
+| `tests/export.spec.js` | changed | New `section visibility in exports` group of five tests |
+| `docs/SECTION-VISIBILITY.md` | added | The feature document |
+| `docs/README.md`, `docs/DOCUMENTATION.md`, `README.md` | changed | Index entries, the data model, the function reference, and a feature bullet |
+| `CHANGELOG.md` | changed | This section |
+
+**Nothing is ever deleted to hide a section.** `sectionHidden` holds keys, not
+content, and `sectionOrder` is never written by this feature — so a hidden section
+keeps its index and returns to it. That is asserted in both the preview and the
+exported Word file.
+
+**Why removal beats hiding.** `.res-section` carries a top margin, so a section left
+in the DOM with `display: none` would keep its margin and leave a hole. Filtering it
+out gives no element, no margin, no gap — measured: the gaps between sections are
+`[18, 18, 18, 18]` before hiding one and `[18, 18, 18]` after.
+
+**Two bugs found while building it**, both by existing measurements rather than by
+reading the code:
+
+- The eye's two `<span>` glyphs stacked as separate grid rows because `grid-area`
+  was on the `<svg>` rather than on the spans. The button reported 45px of content
+  in a 24px box and pushed the collapsed Projects card 8px past its own height —
+  caught by the existing `cards are never squashed by the panel` test.
+- `syncVisibilityToDom()` was first declared inside the wiring block, where
+  `syncFormFromState()` could not see it, so an import would not have updated the
+  cards. It is now declared with the other state helpers.
+
+**Three test-writing traps**, recorded because each produced a false failure:
+section titles are uppercased by CSS (the SVG contains `>EXPERIENCE<`);
+"Front-End Developer" is also the applicant's job title, so it is a false positive
+when asserting a section is gone; and saving is debounced, so any assertion reading
+`localStorage` straight after an action must poll.
+
+---
+
 ## v1.15b — documentation folder restructure
 
 The documentation had drifted into two places: nine feature documents sat at the

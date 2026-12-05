@@ -211,6 +211,12 @@ generated and git-ignored.
      this list: it always renders first as the name and contact header. */
   sectionOrder: ["summary", "experience", "education", "skills", "projects"],
 
+  /* Sections hidden from the resume. Keys only — never content — so hiding is
+     incapable of losing anything. Empty means everything is visible, which is
+     also what a save from before this key existed means.
+     See SECTION-VISIBILITY.md. */
+  sectionHidden: [],
+
   /* How the sheet looks. Presentation only — no resume content. Applied as
      inline custom properties on #resume; see DESIGN-CUSTOMIZATION.md. */
   design: {
@@ -316,6 +322,10 @@ The app uses two keys:
 | `renderSection(key)` | Rebuilds one form list (experience / education / skills / projects). |
 | `renderAllSections()` | All four. |
 | `syncFormFromState()` | Pushes state into every `[data-path]` input plus template and accent selects. Used on boot, Load sample, Import, Reset. |
+| `sanitizeHidden(list)` | Keeps only known section keys and drops duplicates. Never touches section content, so a corrupt file cannot lose anything. |
+| `isHidden(key)` | True when that section should not appear on the resume. |
+| `syncVisibilityToDom()` | Reflects `state.sectionHidden` onto the five cards: `is-hidden` class, `aria-pressed`, and the toggle's label. No re-render, no save. |
+| `setSectionHidden(key, hidden)` | Adds or removes one key, then re-renders the preview and saves. The single code path behind both hide and show. |
 | `applyDesign()` | Writes `state.design` into inline custom properties on `#resume`. Called from `renderResume()`, next to the accent. Only non-default values are written, so the print/export token blocks keep their own rhythm. |
 | `normalizeDesign(design)` | Clamps and repairs a loaded design block; fills defaults when it is missing, which is how pre-feature saves keep working. |
 | `initPreview()` | Owns the full-screen preview: copies `#resume` into `#preview-resume` on open, handles Esc / backdrop / ✕, keeps Tab inside the dialog, and binds the `P` shortcut. |
@@ -490,6 +500,7 @@ Each sizeable feature has its own file beside this one:
 | [`DESIGN-CUSTOMIZATION.md`](DESIGN-CUSTOMIZATION.md) | the Design panel, sheet tokens, template ratios, Word mapping |
 | [`SECTION-ORDERING.md`](SECTION-ORDERING.md) | `sectionOrder`, drag and keyboard reordering, DOCX order |
 | [`SCROLLING.md`](SCROLLING.md) | the viewport shell, both scroll boundaries, scrollbar styling |
+| [`SECTION-VISIBILITY.md`](SECTION-VISIBILITY.md) | `sectionHidden`, the eye toggles, and why removal beats hiding |
 | [`PREVIEW.md`](PREVIEW.md) | the full-screen preview overlay |
 | [`DARK-MODE.md`](DARK-MODE.md) | dark mode |
 | [`PAPER-VIEWS.md`](PAPER-VIEWS.md) | paper views and the export guarantee |

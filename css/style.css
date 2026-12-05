@@ -1812,6 +1812,97 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 }
 .drag-grip:active { cursor: grabbing; }
 
+/* ---------- Section visibility toggle ----------
+   The eye sits beside the drag grip in the card header. It is a real <button>
+   inside <summary>, so app.js stops the click from reaching the summary; without
+   that, hiding a section would also expand or collapse its card.
+
+   The two glyphs are stacked in the same grid cell and swapped with opacity, so
+   the button never changes size and the header never shifts. */
+.vis-toggle {
+  order: 1;
+  flex: 0 0 auto;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-faint);
+  cursor: pointer;
+  transition: color .15s, border-color .15s, background .15s;
+}
+.vis-toggle:hover {
+  color: var(--ink);
+  border-color: var(--line);
+  background: var(--surface-2);
+}
+.vis-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* The spans are the grid children, so they are what must occupy the one cell.
+   Putting grid-area on the svg instead leaves both spans in the flow as separate
+   rows — the button then reports 45px of content and pushes its card's overflow.
+   The rule below is the fix; the svg is just a 16px block inside it. */
+.vis-toggle .vis-on,
+.vis-toggle .vis-off {
+  grid-area: 1 / 1;
+  display: block;
+  line-height: 0;
+}
+
+.vis-toggle svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Both glyphs overlap; only one is painted at a time. */
+.vis-toggle .vis-off { opacity: 0; }
+.card.is-hidden .vis-toggle .vis-on  { opacity: 0; }
+.card.is-hidden .vis-toggle .vis-off { opacity: 1; }
+
+/* ---------- A hidden section in the editor ----------
+   Deliberately subtle, and deliberately still editable: hidden means "not on the
+   resume", not "locked away". The body stays open, every field keeps working, and
+   the card keeps its height. Only the header and a left edge change. */
+.card.is-hidden {
+  border-left: 3px dashed var(--line-strong, var(--line));
+  background: var(--surface-2);
+}
+.card.is-hidden > .card-head h2,
+.card.is-hidden > .card-head .card-hint {
+  opacity: .55;
+}
+.card.is-hidden > .card-head h2::after {
+  content: "Hidden";
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 1px solid var(--line-strong, var(--line));
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  vertical-align: 1px;
+}
+/* Editing a hidden section must feel normal, so the body keeps full contrast. */
+.card.is-hidden > .card-body {
+  opacity: 1;
+}
+.card.is-hidden .vis-toggle {
+  color: var(--ink-faint);
+}
+
 /* The card being dragged is dimmed; the card under the pointer is outlined,
    with a caret showing whether the drop lands above or below it. */
 .card.is-dragging {

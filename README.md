@@ -48,6 +48,11 @@ Below 1020px the settings and actions wrap onto their own rows, and below 560px
   colour. The choice is stored with the resume, not with the interface theme.
 - **Repeatable sections** — add or remove any number of work experience,
   education, skill groups and projects. Each entry can be deleted individually.
+- **Independent panel scrolling** — the editor and the resume preview each scroll
+  on their own inside a viewport-height shell, so reading a long resume never moves
+  the form and editing a long form never moves the sheet. Scrollbars are a custom
+  slim style that follows the light and dark palettes. Below 900 px the app hands
+  scrolling back to the page and the panels stack.
 - **Dark mode** — a top-bar switch with a full dark palette. Follows the OS
   preference until you choose explicitly, then remembers your choice.
   `Ctrl/Cmd + Shift + D` toggles it. See [`DARK-MODE.md`](DARK-MODE.md).

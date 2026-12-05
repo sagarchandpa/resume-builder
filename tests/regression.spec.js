@@ -6,7 +6,7 @@
    print path all still behave exactly as before.
    ========================================================================== */
 const { test, expect } = require('@playwright/test');
-const { openWithSample, openBlank } = require('./helpers');
+const { openWithSample, openBlank, loadLongResume } = require('./helpers');
 
 test.describe('editor', () => {
   test('loads the sample resume into the preview', async ({ page }) => {
@@ -247,6 +247,135 @@ test.describe('editor', () => {
     await page.locator('#experience-list .repeat-item button[data-remove]').first().click();
     await page.waitForTimeout(200);
     expect(await page.locator('#experience-list .repeat-item').count()).toBe(before);
+  });
+});
+
+test.describe('scrolling', () => {
+  const geo = (page) => page.evaluate(() => {
+    const q = (sel) => document.querySelector(sel);
+    const de = document.documentElement;
+    const box = (el) => ({
+      top: Math.round(el.getBoundingClientRect().top),
+      scrollTop: el.scrollTop,
+      scrollable: el.scrollHeight > el.clientHeight + 1,
+      overflowY: getComputedStyle(el).overflowY
+    });
+    return {
+      pageScrolls: de.scrollHeight > de.clientHeight + 1,
+      form: box(q('.form-panel')),
+      wrap: box(q('.paper-wrap')),
+      resumeTop: Math.round(q('#resume').getBoundingClientRect().top),
+      cardTop: Math.round(q('.card').getBoundingClientRect().top),
+      windowY: window.scrollY
+    };
+  });
+
+  test('the editor and the preview scroll independently', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openWithSample(page);
+
+    let g = await geo(page);
+    expect(g.pageScrolls, 'the page itself must not scroll on desktop').toBe(false);
+    expect(g.form.scrollable, 'the editor panel should have its own scroll').toBe(true);
+
+    /* Scroll the editor: the sheet must not move. */
+    await page.evaluate(() => { document.querySelector('.form-panel').scrollTop = 600; });
+    await page.waitForTimeout(250);
+    const afterEditor = await geo(page);
+    expect(afterEditor.form.scrollTop).toBeGreaterThan(500);
+    expect(afterEditor.resumeTop, 'the preview moved when the editor scrolled')
+      .toBe(g.resumeTop);
+    expect(afterEditor.windowY).toBe(0);
+
+    /* Scroll the preview: the editor must not move. */
+    const beforeWrap = afterEditor;
+    await page.evaluate(() => { document.querySelector('.paper-wrap').scrollTop = 400; });
+    await page.waitForTimeout(250);
+    const afterPreview = await geo(page);
+    expect(afterPreview.wrap.scrollTop).toBeGreaterThan(300);
+    expect(afterPreview.form.scrollTop, 'the editor moved when the preview scrolled')
+      .toBe(beforeWrap.form.scrollTop);
+    expect(afterPreview.cardTop, 'an editor card moved when the preview scrolled')
+      .toBe(beforeWrap.cardTop);
+  });
+
+  test('cards are never squashed by the panel', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openWithSample(page);
+    const heights = await page.$$eval('.form-panel > .card',
+      els => els.map(e => Math.round(e.getBoundingClientRect().height)));
+    /* Each card must be at least as tall as its own content. */
+    const squashed = await page.$$eval('.form-panel > .card',
+      els => els.filter(e => e.getBoundingClientRect().height + 2 < e.scrollHeight).length);
+    expect(squashed, 'a card was compressed below its content height').toBe(0);
+    expect(Math.min.apply(null, heights)).toBeGreaterThan(40);
+  });
+
+  test('long resumes scroll inside the preview', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await loadLongResume(page, 6);
+    const g = await geo(page);
+    console.log('long resume -> wrap scrollable:', g.wrap.scrollable, '| page scrolls:', g.pageScrolls);
+    expect(g.wrap.scrollable).toBe(true);
+    expect(g.pageScrolls).toBe(false);
+
+    await page.evaluate(() => { document.querySelector('.paper-wrap').scrollTop = 99999; });
+    await page.waitForTimeout(250);
+    const atEnd = await page.evaluate(() => {
+      const w = document.querySelector('.paper-wrap');
+      return { atEnd: w.scrollTop > 400, resumeBottom: Math.round(document.querySelector('#resume').getBoundingClientRect().bottom) };
+    });
+    console.log('scrolled to end ->', JSON.stringify(atEnd));
+    expect(atEnd.atEnd).toBe(true);
+  });
+
+  test('textareas keep their own scrolling', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openWithSample(page);
+    const r = await page.locator('textarea').first().evaluate((el) => {
+      el.scrollTop = 40;
+      return { sh: el.scrollHeight, ch: el.clientHeight, top: el.scrollTop,
+               overflowY: getComputedStyle(el).overflowY };
+    });
+    console.log('textarea:', JSON.stringify(r));
+    expect(r.overflowY).toBe('auto');
+    expect(r.sh).toBeGreaterThan(r.ch + 1);
+    expect(r.top).toBeGreaterThan(0);
+    /* and the panel did not scroll with it */
+    expect(await page.evaluate(() => document.querySelector('.form-panel').scrollTop)).toBe(0);
+  });
+
+  test('stacked layout hands scrolling back to the page', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openWithSample(page);
+    const g = await geo(page);
+    console.log('phone -> page scrolls:', g.pageScrolls,
+                '| form overflow:', g.form.overflowY, '| wrap overflow:', g.wrap.overflowY);
+    expect(g.pageScrolls, 'a phone must be able to scroll the page').toBe(true);
+    expect(g.form.overflowY, 'no nested scroll trap on the editor').toBe('visible');
+    expect(g.wrap.overflowY, 'no nested scroll trap on the preview').toBe('visible');
+    /* nothing overflows sideways */
+    const horiz = await page.evaluate(() =>
+      document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+    expect(horiz, 'horizontal page scroll on a phone').toBe(false);
+  });
+
+  test('the custom scrollbar is the one in force', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openWithSample(page);
+    const r = await page.evaluate(() => {
+      const q = (s) => document.querySelector(s);
+      return {
+        form: q('.form-panel').offsetWidth - q('.form-panel').clientWidth,
+        wrap: q('.paper-wrap').offsetWidth - q('.paper-wrap').clientWidth,
+        size: getComputedStyle(document.documentElement)
+          .getPropertyValue('--scroll-size').trim()
+      };
+    });
+    /* 10px is the custom width; a browser default would be 15-17px. */
+    expect(r.size).toBe('10px');
+    expect(r.form).toBe(10);
+    expect(r.wrap).toBe(10);
   });
 });
 

@@ -51,6 +51,19 @@
   --shadow-paper: 0 2px 6px rgba(16, 24, 40, .10), 0 18px 40px rgba(16, 24, 40, .12);
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* ---- Scrollbars -------------------------------------------------------
+     Sized in CSS pixels and themed per UI theme (not hardcoded dark), so the
+     bar reads as part of the panel it belongs to. The thumb border is painted
+     in the track colour and made transparent, which insets the visible thumb
+     inside a full-width hit area: slim to look at, still easy to grab. */
+  --scroll-size: 10px;
+  --scroll-radius: 999px;
+  --scroll-track: #eceff5;
+  --scroll-thumb-border: #eceff5;
+  --scroll-thumb: #b9c2d0;
+  --scroll-thumb-hover: #9aa5b7;
+  --scroll-thumb-active: #7d8899;
 }
 
 /* ---------- 1b. Dark theme ----------------------------------------------
@@ -92,6 +105,12 @@
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, .5);
   --shadow-md: 0 6px 18px rgba(0, 0, 0, .55);
   --shadow-paper: 0 2px 6px rgba(0, 0, 0, .5), 0 18px 40px rgba(0, 0, 0, .6);
+
+  --scroll-track: #141922;
+  --scroll-thumb-border: #141922;
+  --scroll-thumb: #3d4757;
+  --scroll-thumb-hover: #4d596c;
+  --scroll-thumb-active: #5b687c;
 }
 
 /* ---------- 2. Base / reset ---------- */
@@ -498,12 +517,141 @@ body,
   }
 }
 
+/* ---------- 2b. Scrollbars -------------------------------------------------
+   One shared style for every scrollable surface in the app: the editor panel,
+   the resume preview, textareas, and the template gallery on narrow widths.
+
+   Chromium/Safari get ::-webkit-scrollbar; Firefox (and newer Chromium) get the
+   standard `scrollbar-color` / `scrollbar-width`. Neither is required for the
+   app to work: a browser that understands neither keeps its native bar, which
+   is the graceful fallback. Nothing here is a gradient, a glow or an animation —
+   the thumb only changes weight and tone between states.
+   ------------------------------------------------------------------------ */
+
+/* Standard properties — Firefox ONLY.
+   This gate is not decoration. A browser that implements `scrollbar-color` or
+   `scrollbar-width` ignores ::-webkit-scrollbar entirely and falls back to its
+   own bar, which is why these two declarations are wrapped rather than applied
+   to every engine: setting them for Chromium would silently discard the whole
+   custom bar below. Measured: with both mechanisms applied, Chromium reserved
+   its native 15px and painted nothing of the 24px test bar.
+   `selector()` is supported by every engine that also supports
+   ::-webkit-scrollbar, so `not selector(...)` isolates Firefox. */
+@supports not selector(::-webkit-scrollbar) {
+  .form-panel,
+  .paper-wrap,
+  .field textarea,
+  .template-gallery {
+    scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+    scrollbar-width: thin;
+  }
+
+  /* Firefox has no ::-webkit-scrollbar, so its hover/active states are
+     expressed here instead. */
+  .form-panel:hover,
+  .paper-wrap:hover,
+  .field textarea:hover {
+    scrollbar-color: var(--scroll-thumb-hover) var(--scroll-track);
+  }
+}
+
+/* Chromium and Safari. Declared separately so a browser that only supports one
+   mechanism still gets the other. */
+.form-panel::-webkit-scrollbar,
+.paper-wrap::-webkit-scrollbar,
+.field textarea::-webkit-scrollbar,
+.template-gallery::-webkit-scrollbar {
+  width: var(--scroll-size);
+  height: var(--scroll-size);
+}
+
+.form-panel::-webkit-scrollbar-track,
+.paper-wrap::-webkit-scrollbar-track,
+.field textarea::-webkit-scrollbar-track,
+.template-gallery::-webkit-scrollbar-track {
+  background: var(--scroll-track);
+  border-radius: var(--scroll-radius);
+}
+
+/* The transparent border is painted in the track colour and then made
+   transparent, which shrinks the *visible* thumb without shrinking the area
+   that responds to a click — the bar reads as 6px wide but is a full 10px to
+   grab. */
+.form-panel::-webkit-scrollbar-thumb,
+.paper-wrap::-webkit-scrollbar-thumb,
+.field textarea::-webkit-scrollbar-thumb,
+.template-gallery::-webkit-scrollbar-thumb {
+  background-color: var(--scroll-thumb);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: var(--scroll-radius);
+  min-height: 40px;
+}
+
+.form-panel::-webkit-scrollbar-thumb:hover,
+.paper-wrap::-webkit-scrollbar-thumb:hover,
+.field textarea::-webkit-scrollbar-thumb:hover,
+.template-gallery::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scroll-thumb-hover);
+}
+
+/* `:active` fires while the thumb is being dragged, which is exactly the
+   feedback a drag needs. */
+.form-panel::-webkit-scrollbar-thumb:active,
+.paper-wrap::-webkit-scrollbar-thumb:active,
+.field textarea::-webkit-scrollbar-thumb:active,
+.template-gallery::-webkit-scrollbar-thumb:active {
+  background-color: var(--scroll-thumb-active);
+}
+
+/* Where two bars meet, no bright square should appear. */
+.form-panel::-webkit-scrollbar-corner,
+.paper-wrap::-webkit-scrollbar-corner,
+.field textarea::-webkit-scrollbar-corner,
+.template-gallery::-webkit-scrollbar-corner {
+  background: var(--scroll-track);
+}
+
+
 /* ---------- 4. Layout ---------- */
+/* ---------- 3b. Application shell and scroll boundaries ----------------
+   The app fills the viewport and the two panels scroll independently, so
+   reading a long resume never moves the form and editing a long form never
+   moves the sheet.
+
+   The important line is `min-height: 0`. A flex item defaults to
+   `min-height: auto`, i.e. "never shrink below my content", which means
+   `overflow-y: auto` on a nested child never activates — the child simply
+   grows. Every scroll container below is therefore also a flex item with
+   `min-height: 0`, otherwise the old page-level scroll comes straight back.
+
+   `100dvh` rather than `100vh`: on mobile browsers `vh` measures the viewport
+   with the URL bar retracted, so the bottom of the layout would sit off-screen.
+   ---------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+body {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .layout {
+  flex: 1 1 auto;
+  min-height: 0;
   display: grid;
   grid-template-columns: minmax(360px, 470px) 1fr;
   gap: 20px;
-  align-items: start;
+  align-items: stretch;
+  width: 100%;
   max-width: 1500px;
   margin: 0 auto;
   padding: 20px;
@@ -514,6 +662,22 @@ body,
   flex-direction: column;
   gap: 12px;
   min-width: 0;
+  min-height: 0;
+  /* The editor's own scroll boundary. */
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  /* Trailing space so the last card isn't hard against the edge. */
+  padding-bottom: 8px;
+}
+
+/* Cards must keep their natural height and overflow the panel. As flex items
+   they default to `flex-shrink: 1`, which squashes a 900px card into the
+   available space — the panel then has nothing to scroll and every field is
+   clipped. `flex: 0 0 auto` fixes the height at content size. */
+.form-panel > * {
+  flex: 0 0 auto;
 }
 
 .autosave-row {
@@ -738,9 +902,13 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 
 /* ---------- 6. Live preview paper ---------- */
 .preview-panel {
-  position: sticky;
-  top: 76px;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  /* Same reasoning as .form-panel: this is the flex parent of the sheet's
+     scroll container, so it must be allowed to shrink. */
+  min-height: 0;
+  height: 100%;
 }
 
 .preview-toolbar {
@@ -943,9 +1111,26 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   .tpl-name { min-height: 0; }
 }
 
+/* The preview's own scroll boundary. The toolbar and the template picker above
+   it are flex items that never shrink, so they stay visible while the sheet
+   scrolls under them. Centring the sheet with `justify-content: safe center`
+   would break scrolling at the top edge, so the sheet stays centred by its own
+   auto margins instead. */
 .paper-wrap {
-  overflow: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   padding: 4px 4px 24px;
+}
+
+/* The toolbar and picker are controls, not content: they keep their height and
+   are never part of the scrollable area. */
+.preview-panel > .preview-toolbar,
+.preview-panel > .template-picker {
+  flex: 0 0 auto;
 }
 
 /* A4 at 96dpi = 794 x 1123 px */
@@ -1439,16 +1624,35 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   }
 }
 
+/* Stacked layout: the app hands scrolling back to the page. Two independently
+   scrolling panels on a phone would mean two scrollbars and a scroll trap, so
+   this is deliberately one natural page scroll with both panels at their
+   natural height. */
 @media (max-width: 900px) {
+  body {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
   .layout {
     grid-template-columns: 1fr;
     padding: 14px;
+    align-items: start;
+  }
+  .form-panel {
+    overflow: visible;
+    padding-bottom: 0;
+    scrollbar-gutter: auto;
   }
   .preview-panel {
-    position: static;
     order: -1;
+    height: auto;
   }
-  .paper-wrap { padding-bottom: 16px; }
+  .paper-wrap {
+    overflow: visible;
+    scrollbar-gutter: auto;
+    padding-bottom: 16px;
+  }
   .resume {
     transform: none;
     zoom: 0.72;
@@ -1497,6 +1701,17 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   .resume { zoom: 0.46; }
 }
 
+/* Short viewports (a laptop at 1280x600, or a phone held sideways). The two
+   panels get less height, so trim the chrome rather than let the sheets be
+   squeezed to nothing. Scoped above the stacking breakpoint, where the page
+   scrolls normally instead. */
+@media (min-width: 901px) and (max-height: 640px) {
+  .layout { padding: 12px; gap: 14px; }
+  .preview-toolbar { padding-bottom: 4px; }
+  .template-picker { margin-bottom: 4px; }
+  .paper-wrap { padding-bottom: 12px; }
+}
+
 /* ---------- 10. Print (A4 PDF output) ---------- */
 @media print {
   @page {
@@ -1508,6 +1723,13 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   body {
     background: #fff;
     height: auto;
+  }
+
+  /* Undo the on-screen shell: printing must produce one continuous document,
+     not a viewport-locked column with two scrolling panels. */
+  body {
+    display: block;
+    overflow: visible;
   }
 
   /* Belt and braces: even if the user prints from dark mode, the sheet that
@@ -1561,9 +1783,16 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   .preview-panel {
     position: static;
     top: auto;
+    display: block;
+    height: auto;
+    min-height: 0;
   }
 
-  .paper-wrap { overflow: visible; padding: 0; }
+  .paper-wrap {
+    overflow: visible;
+    padding: 0;
+    scrollbar-gutter: auto;
+  }
 
   .resume {
     width: auto;

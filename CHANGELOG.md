@@ -10,6 +10,41 @@
 
 ---
 
+## v1.13 — custom scrollbars and independent panel scrolling
+
+The editor and the preview now scroll independently inside a viewport-height shell,
+and every scrollable surface uses one custom, theme-aware scrollbar.
+
+| File | Status | What changed |
+| --- | --- | --- |
+| `css/style.css` | changed | New scrollbar tokens for both themes (`--scroll-size`, `--scroll-track`, `--scroll-thumb`, hover/active) and a `2b. Scrollbars` block applying them to the editor, the preview, textareas and the template gallery. New `3b. Application shell` section: `body` is a viewport-height flex column (`100dvh`, `overflow: hidden`), `.layout` is the flex child with `min-height: 0`, `.form-panel` and `.paper-wrap` are the two scroll boundaries with `overscroll-behavior: contain` and `scrollbar-gutter: stable`. `.preview-panel` changed from `position: sticky` to a flex column so its toolbar and template picker stay pinned above the scrolling sheet. The ≤900 px block now resets the shell to a single page scroll, a short-viewport block trims chrome under 640 px height, and `@media print` undoes the shell entirely |
+| `tests/regression.spec.js` | changed | New `scrolling` group: the two panels scroll independently, cards are never squashed, long resumes scroll inside the preview, textareas keep their own scrolling, stacked phones fall back to one page scroll, and the custom 10px scrollbar is the one in force |
+| `README.md` | changed | Independent-scrolling feature bullet |
+| `CHANGELOG.md` | changed | This section |
+| `DOCUMENTATION.md` | changed | The scrolling hierarchy and the `::-webkit-scrollbar` / `scrollbar-color` split documented |
+
+Two traps this had to clear, both measured rather than assumed:
+
+- **`min-height: 0`.** A flex child defaults to `min-height: auto`, so
+  `overflow-y: auto` on a nested panel never activates — the panel just grows and the
+  old page scroll returns. Every scroll container here is therefore also a flex item
+  with `min-height: 0`.
+- **`scrollbar-color` beats `::-webkit-scrollbar`.** A Chromium build that supports
+  the standard properties ignores the webkit pseudo-elements entirely and falls back
+  to its own bar. Setting both therefore discarded the custom scrollbar; the standard
+  pair is now gated behind `@supports not selector(::-webkit-scrollbar)` so it applies
+  to Firefox only.
+
+The editor's cards also needed `flex: 0 0 auto`. As flex items they default to
+`flex-shrink: 1`, which compressed a 900px card to 199px instead of letting the panel
+scroll — every field in it was clipped.
+
+Export output is untouched: PDF, SVG and PNG are byte-identical to the previous
+build, and every DOCX part is identical except `docProps/core.xml`, whose timestamp
+changes on every export regardless of styling.
+
+---
+
 ## v1.12 — custom section order
 
 Summary, Experience, Education, Skills and Projects can be arranged in any order.

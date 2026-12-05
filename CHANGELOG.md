@@ -10,6 +10,36 @@
 
 ---
 
+## v1.12 — custom section order
+
+Summary, Experience, Education, Skills and Projects can be arranged in any order.
+The order is stored on the resume, not in the markup, so every template follows it
+and so does the Word export.
+
+| File | Status | What changed |
+| --- | --- | --- |
+| `js/app.js` | changed | Adds `DEFAULT_SECTION_ORDER`, a `sectionOrder` key on a blank resume, and `sanitizeOrder()` (dedupe, drop unknown keys, append missing ones) called from `normalize()`. `renderResume()` now builds each section into a `parts` map and joins them in the configured order. New reordering module: `commitSectionOrder()`, `syncSectionOrderToDom()` and `moveSection()`, plus `dragstart`/`dragover`/`drop` handlers bound to each card and an ↑ / ↓ keyboard handler on the grip |
+| `js/export-docx.js` | changed | The five inline section blocks in `buildDocument()` became five builders (`pushSummary`, `pushExperience`, `pushEducation`, `pushSkills`, `pushProjects`) run in `state.sectionOrder`, falling back to the default order for older data |
+| `index.html` | changed | `data-section` on the five cards and a `.drag-grip` button in each header, `draggable` and labelled. Personal details is deliberately left without one |
+| `css/style.css` | changed | `.drag-grip` styling with hover and focus-visible states, `.is-dragging` for the dragged card, and `.is-drop-target` plus `drop-before` / `drop-after` carets |
+| `tests/regression.spec.js` | changed | Three tests: the order drives the preview in all five templates, a drop reorders and keeps the content, and the order survives a reload |
+| `tests/export.spec.js` | changed | New group that reads the heading order out of `word/document.xml` and asserts it follows `sectionOrder` |
+| `README.md` | changed | Reorderable-sections feature bullet |
+| `CHANGELOG.md` | changed | This section |
+| `DOCUMENTATION.md` | changed | `sectionOrder` documented as part of the saved state |
+
+Why it stays small: the order is a list of five keys sitting beside the content,
+not a position baked into any template. PDF, SVG and PNG exporters measure the live
+DOM, so they needed no change at all; only the Word export, which re-authors the
+resume from `state` rather than copying the rendered sheet, had to be taught the
+order explicitly.
+
+Drag starts from a grip in the card header rather than from the card, so a drag can
+never begin inside a form field. The keyboard path is equivalent: focus the grip and
+press ↑ / ↓.
+
+---
+
 ## v1.11 — multi-template system
 
 Five resume templates instead of three, switchable from a thumbnail gallery or

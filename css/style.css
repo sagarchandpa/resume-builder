@@ -1346,6 +1346,59 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   letter-spacing: .02em;
 }
 
+/* ---------- Section reordering ----------
+   The grip sits in the card header so a drag can never start inside a form
+   field. `order` keeps it right-aligned without reshuffling the existing
+   header children: h2, hint, grip, then the disclosure chevron from ::after. */
+.drag-grip {
+  order: 2;
+  flex: 0 0 auto;
+  align-self: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-faint);
+  font-size: 13px;
+  line-height: 1;
+  cursor: grab;
+  transition: color .15s, border-color .15s, background .15s;
+}
+.drag-grip:hover {
+  color: var(--ink);
+  border-color: var(--line);
+  background: var(--surface-2);
+}
+.drag-grip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.drag-grip:active { cursor: grabbing; }
+
+/* The card being dragged is dimmed; the card under the pointer is outlined,
+   with a caret showing whether the drop lands above or below it. */
+.card.is-dragging {
+  opacity: .45;
+}
+.card.is-drop-target {
+  position: relative;
+  border-color: var(--accent);
+}
+.card.is-drop-target.drop-before::before,
+.card.is-drop-target.drop-after::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.card.is-drop-target.drop-before::before { top: -3px; }
+.card.is-drop-target.drop-after::before { bottom: -3px; }
+
 /* ---------- 8. Empty states ---------- */
 .res-placeholder {
   display: grid;

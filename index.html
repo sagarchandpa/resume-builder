@@ -156,10 +156,13 @@
       </details>
 
       <!-- Summary -->
-      <details class="card" open>
+      <details class="card" data-section="summary" open>
         <summary class="card-head">
           <h2>Professional summary</h2>
           <span class="card-hint">2–3 lines</span>
+          <button type="button" class="drag-grip" data-drag-handle="summary"
+                  draggable="true" aria-label="Reorder Professional summary"
+                  title="Drag to reorder, or focus and use the arrow keys">⠇</button>
         </summary>
         <div class="card-body">
           <label class="field">
@@ -172,10 +175,13 @@
       </details>
 
       <!-- Experience -->
-      <details class="card" open>
+      <details class="card" data-section="experience" open>
         <summary class="card-head">
           <h2>Work experience</h2>
           <span class="card-hint">Most recent first</span>
+          <button type="button" class="drag-grip" data-drag-handle="experience"
+                  draggable="true" aria-label="Reorder Work experience"
+                  title="Drag to reorder, or focus and use the arrow keys">⠇</button>
         </summary>
         <div class="card-body">
           <div id="experience-list" class="repeat-list"></div>
@@ -184,10 +190,13 @@
       </details>
 
       <!-- Education -->
-      <details class="card" open>
+      <details class="card" data-section="education" open>
         <summary class="card-head">
           <h2>Education</h2>
           <span class="card-hint">Degrees &amp; courses</span>
+          <button type="button" class="drag-grip" data-drag-handle="education"
+                  draggable="true" aria-label="Reorder Education"
+                  title="Drag to reorder, or focus and use the arrow keys">⠇</button>
         </summary>
         <div class="card-body">
           <div id="education-list" class="repeat-list"></div>
@@ -196,10 +205,13 @@
       </details>
 
       <!-- Skills -->
-      <details class="card" open>
+      <details class="card" data-section="skills" open>
         <summary class="card-head">
           <h2>Skills</h2>
           <span class="card-hint">Group by category</span>
+          <button type="button" class="drag-grip" data-drag-handle="skills"
+                  draggable="true" aria-label="Reorder Skills"
+                  title="Drag to reorder, or focus and use the arrow keys">⠇</button>
         </summary>
         <div class="card-body">
           <div id="skills-list" class="repeat-list"></div>
@@ -208,10 +220,13 @@
       </details>
 
       <!-- Projects -->
-      <details class="card">
+      <details class="card" data-section="projects">
         <summary class="card-head">
           <h2>Projects</h2>
           <span class="card-hint">Optional</span>
+          <button type="button" class="drag-grip" data-drag-handle="projects"
+                  draggable="true" aria-label="Reorder Projects"
+                  title="Drag to reorder, or focus and use the arrow keys">⠇</button>
         </summary>
         <div class="card-body">
           <div id="projects-list" class="repeat-list"></div>

@@ -83,6 +83,86 @@ test.describe('editor', () => {
     }
   });
 
+  test('section order drives the preview in every template', async ({ page }) => {
+    await openWithSample(page);
+
+    const titles = () => page.$$eval('#resume .res-section-title',
+      els => els.map(e => e.textContent.trim()));
+
+    /* Default order for a resume that has never been reordered. */
+    await expect.poll(titles).toEqual(
+      ['Summary', 'Experience', 'Education', 'Skills', 'Projects']);
+
+    /* Reorder through the keyboard path, which is the non-drag alternative. */
+    await page.locator('[data-drag-handle="skills"]').focus();
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowUp');
+    await page.waitForTimeout(300);
+
+    await expect.poll(titles).toEqual(
+      ['Summary', 'Skills', 'Experience', 'Education', 'Projects']);
+
+    /* Every template must show the same configured order. */
+    for (const template of ['modern', 'minimal', 'classic', 'creative', 'compact']) {
+      await page.selectOption('#template-select', template);
+      await page.waitForTimeout(150);
+      await expect.poll(titles).toEqual(
+        ['Summary', 'Skills', 'Experience', 'Education', 'Projects']);
+    }
+  });
+
+  test('a drag-and-drop drop reorders and keeps the content', async ({ page }) => {
+    await openWithSample(page);
+
+    const items = () => page.$$eval('#resume .res-item-title',
+      els => els.map(e => e.textContent.trim()).sort());
+    const beforeItems = await items();
+
+    /* Native drag events, driven directly: Playwright's synthetic mouse does
+       not start an HTML5 drag, so the events are dispatched on the elements. */
+    await page.evaluate(() => {
+      const grip = document.querySelector('[data-drag-handle="summary"]');
+      const card = document.querySelector('[data-section="education"]');
+      const dt = new DataTransfer();
+      grip.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+      const box = card.getBoundingClientRect();
+      /* lower half => drop after Education */
+      card.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true,
+        dataTransfer: dt, clientX: box.left + 10, clientY: box.bottom - 5 }));
+      card.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true,
+        dataTransfer: dt, clientX: box.left + 10, clientY: box.bottom - 5 }));
+    });
+    await page.waitForTimeout(300);
+
+    await expect.poll(() => page.$$eval('#resume .res-section-title',
+      els => els.map(e => e.textContent.trim())))
+      .toEqual(['Experience', 'Education', 'Summary', 'Skills', 'Projects']);
+
+    expect(await items()).toEqual(beforeItems);
+  });
+
+  test('the section order survives a reload', async ({ page }) => {
+    await openWithSample(page);
+
+    await page.locator('[data-drag-handle="projects"]').focus();
+    await page.keyboard.press('ArrowUp');
+    await page.waitForTimeout(300);
+
+    const reordered = await page.$$eval('#resume .res-section-title',
+      els => els.map(e => e.textContent.trim()));
+    expect(reordered).toEqual(['Summary', 'Experience', 'Education', 'Projects', 'Skills']);
+
+    /* The save is debounced, so wait for it to reach storage before reloading —
+       reloading immediately would discard an in-flight write. */
+    await expect.poll(() => page.evaluate(() =>
+      JSON.parse(localStorage.getItem('resume-builder:data:v1')).sectionOrder))
+      .toEqual(['summary', 'experience', 'education', 'projects', 'skills']);
+
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect.poll(() => page.$$eval('#resume .res-section-title',
+      els => els.map(e => e.textContent.trim()))).toEqual(reordered);
+  });
+
   test('the template picker is collapsed until it is opened', async ({ page }) => {
     await openWithSample(page);
 

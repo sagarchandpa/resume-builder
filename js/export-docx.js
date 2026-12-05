@@ -226,16 +226,21 @@
         { style: 'SectionHeading', border: '#C9CFDA', spacingBefore: 220, spacingAfter: 60 }));
     }
 
-    if (state.summary && String(state.summary).trim()) {
+    /* Each section is built by its own function so the order can come from
+       state.sectionOrder — the same key the preview uses. Templates never enter
+       into it: DOCX is a semantic re-author, not a copy of the rendered sheet. */
+    function pushSummary() {
+      if (!state.summary || !String(state.summary).trim()) return;
       heading('Summary');
       blocks.push(para(run(String(state.summary).trim(), { size: 10.5 }), { style: 'Body' }));
     }
 
-    /* ---- experience ---- */
-    var experience = (state.experience || []).filter(function (job) {
-      return (job.role && job.role.trim()) || (job.company && job.company.trim());
-    });
-    if (experience.length) {
+    function pushExperience() {
+      var experience = (state.experience || []).filter(function (job) {
+        return (job.role && job.role.trim()) || (job.company && job.company.trim());
+      });
+      if (!experience.length) return;
+
       heading('Experience');
       experience.forEach(function (job) {
         blocks.push(para(
@@ -259,11 +264,12 @@
       });
     }
 
-    /* ---- education ---- */
-    var education = (state.education || []).filter(function (edu) {
-      return (edu.degree && edu.degree.trim()) || (edu.school && edu.school.trim());
-    });
-    if (education.length) {
+    function pushEducation() {
+      var education = (state.education || []).filter(function (edu) {
+        return (edu.degree && edu.degree.trim()) || (edu.school && edu.school.trim());
+      });
+      if (!education.length) return;
+
       heading('Education');
       education.forEach(function (edu) {
         blocks.push(para(
@@ -282,11 +288,12 @@
       });
     }
 
-    /* ---- skills ---- */
-    var skills = (state.skills || []).filter(function (g) {
-      return (g.category && g.category.trim()) || (g.items && g.items.trim());
-    });
-    if (skills.length) {
+    function pushSkills() {
+      var skills = (state.skills || []).filter(function (g) {
+        return (g.category && g.category.trim()) || (g.items && g.items.trim());
+      });
+      if (!skills.length) return;
+
       heading('Skills');
       skills.forEach(function (group) {
         var runs = '';
@@ -298,11 +305,12 @@
       });
     }
 
-    /* ---- projects ---- */
-    var projects = (state.projects || []).filter(function (item) {
-      return (item.name && item.name.trim()) || (item.description && item.description.trim());
-    });
-    if (projects.length) {
+    function pushProjects() {
+      var projects = (state.projects || []).filter(function (item) {
+        return (item.name && item.name.trim()) || (item.description && item.description.trim());
+      });
+      if (!projects.length) return;
+
       heading('Projects');
       projects.forEach(function (item) {
         var runs = run(item.name || 'Project', { bold: true, size: 10.5 });
@@ -321,6 +329,23 @@
         });
       });
     }
+
+    var BUILDERS = {
+      summary: pushSummary,
+      experience: pushExperience,
+      education: pushEducation,
+      skills: pushSkills,
+      projects: pushProjects
+    };
+    var ORDER = ['summary', 'experience', 'education', 'skills', 'projects'];
+
+    /* Follow the resume's own section order when it has one; fall back to the
+       default order for older data, and append anything the order omits. */
+    var order = Array.isArray(state.sectionOrder) ? state.sectionOrder.slice() : [];
+    ORDER.forEach(function (key) { if (order.indexOf(key) === -1) order.push(key); });
+    order.forEach(function (key) {
+      if (BUILDERS[key]) BUILDERS[key]();
+    });
 
     if (!blocks.length) {
       throw new Error('Nothing to export — the resume is empty.');

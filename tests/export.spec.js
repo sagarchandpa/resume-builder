@@ -294,6 +294,42 @@ test.describe('multi-page handling', () => {
   });
 });
 
+test.describe('section ordering in exports', () => {
+  test('DOCX headings follow the configured section order', async ({ page }) => {
+    await openWithSample(page);
+
+    /* Read the heading order straight out of word/document.xml. */
+    const headingOrder = (xml) => {
+      const out = [];
+      const re = /SectionHeading[\s\S]*?<w:t[^>]*>([^<]+)<\/w:t>/g;
+      let m;
+      while ((m = re.exec(xml))) out.push(m[1].trim());
+      return out;
+    };
+
+    const def = await exportAs(page, 'docx');
+    expect(headingOrder(readZip(def.buffer)['word/document.xml'].toString('utf8')))
+      .toEqual(['SUMMARY', 'EXPERIENCE', 'EDUCATION', 'SKILLS', 'PROJECTS']);
+
+    await page.evaluate(() => {
+      const KEY = 'resume-builder:data:v1';
+      const data = JSON.parse(localStorage.getItem(KEY));
+      data.sectionOrder = ['skills', 'projects', 'education', 'summary', 'experience'];
+      localStorage.setItem(KEY, JSON.stringify(data));
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForTimeout(300);
+
+    const custom = await exportAs(page, 'docx');
+    const xml = readZip(custom.buffer)['word/document.xml'].toString('utf8');
+    expect(headingOrder(xml))
+      .toEqual(['SKILLS', 'PROJECTS', 'EDUCATION', 'SUMMARY', 'EXPERIENCE']);
+    /* Content is intact, not just reordered headings. */
+    expect(xml.toLowerCase()).toContain('sagar chandpa');
+    expect(xml.toLowerCase()).toContain('b.tech in computer engineering');
+  });
+});
+
 test.describe('empty and invalid data', () => {
   test('exporting an empty resume reports a clear error', async ({ page }) => {
     await openBlank(page);

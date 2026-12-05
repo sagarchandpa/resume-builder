@@ -134,6 +134,11 @@ generated and git-ignored.
   template: "modern" | "minimal" | "classic" | "creative" | "compact",
   accent:   "#2563eb",                     // any hex colour
 
+  /* Order of the five body sections. Kept beside the content, never inside it,
+     so a template cannot depend on a fixed position. Personal details is not in
+     this list: it always renders first as the name and contact header. */
+  sectionOrder: ["summary", "experience", "education", "skills", "projects"],
+
   personal: {
     fullName, jobTitle, email, phone,
     location, website, links               // all strings
@@ -226,6 +231,8 @@ The app uses two keys:
 | `renderSection(key)` | Rebuilds one form list (experience / education / skills / projects). |
 | `renderAllSections()` | All four. |
 | `syncFormFromState()` | Pushes state into every `[data-path]` input plus template and accent selects. Used on boot, Load sample, Import, Reset. |
+| `syncSectionOrderToDom()` | Puts the form cards in `state.sectionOrder`, and does nothing when they already match so focus is not lost. |
+| `moveSection(key, delta)` | Moves one section by one place. Used by the ↑ / ↓ keyboard path on the drag grip. |
 | `updateCounters()` | Updates the "N / 400 characters" hint under Summary. |
 
 ### Theme (dark mode)
@@ -252,6 +259,8 @@ Full detail: [`PAPER-VIEWS.md`](PAPER-VIEWS.md).
 | `input` on `.form-panel` | If the target has `data-index-field`, write into `state[key][i][field]` and refresh that card's heading. Else if it has `data-path`, write into `state`, re-render, save. |
 | `change` on `#template-select` | Set `state.template`, re-render. |
 | `input` on `#accent-input` | Set `state.accent`, re-render. |
+| `dragstart` / `dragover` / `drop` on `[data-section]` | Reorder sections. Dragging starts from the `.drag-grip` in the header only. |
+| `keydown` (↑ / ↓) on `.drag-grip` | Keyboard alternative to dragging. |
 | `click` on `[data-add]` | Push `blank()` for that section, re-render the list, focus the new first input. |
 | `click` on `[data-remove]` | `splice(index, 1)`, re-render list and preview. |
 | `click` on toolbar buttons | Sample / Reset / Print / Export / Import. |

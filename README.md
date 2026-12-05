@@ -40,6 +40,10 @@ Below 1020px the settings and actions wrap onto their own rows, and below 560px
   section) and **Compact** (dense, built to fit one page). Templates change
   presentation only — the same resume data drives every one, and all four export
   formats follow the selected template.
+- **Reorderable sections** — drag the grip in a section header, or focus it and
+  press ↑ / ↓, to arrange Summary, Experience, Education, Skills and Projects in any
+  order. The order is stored with the resume, applies to every template, and carries
+  through to the Word export. Personal details stays pinned at the top.
 - **Custom accent colours** — a colour picker drives the template's highlight
   colour. The choice is stored with the resume, not with the interface theme.
 - **Repeatable sections** — add or remove any number of work experience,

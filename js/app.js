@@ -34,6 +34,9 @@
       document.querySelectorAll('[data-template-pick]')
     ),
     templateCurrent: document.getElementById('template-current'),
+    sectionCards: Array.prototype.slice.call(
+      document.querySelectorAll('[data-section]')
+    ),
     accentInput: document.getElementById('accent-input'),
     saveStatus: document.getElementById('save-status'),
     saveDot: document.getElementById('save-dot'),
@@ -60,6 +63,11 @@
      1. State
      ---------------------------------------------------------------------- */
 
+  /* The resume sections, in the order the app has always used. `personal` is
+     the header and is deliberately not part of the reorderable list: it renders
+     as the name/contact block, not as a body section. */
+  const DEFAULT_SECTION_ORDER = ['summary', 'experience', 'education', 'skills', 'projects'];
+
   /** Blank resume — the starting point for "Reset". */
   function blankResume() {
     return {
@@ -76,7 +84,12 @@
       experience: [],
       education: [],
       skills: [],
-      projects: []
+      projects: [],
+
+      /* Presentation order of the resume sections. Kept in the data so it is
+         saved and exported with the resume, but it describes arrangement only —
+         no section content lives here. */
+      sectionOrder: DEFAULT_SECTION_ORDER.slice()
     };
   }
 
@@ -93,7 +106,26 @@
     // It is restored separately from its own storage key at boot.
     delete merged.paperView;
 
+    /* Older saves and imports have no sectionOrder. Fill the default, drop any
+       unknown key (a file written by a newer build), then append sections the
+       order is missing so a resume can never lose a section by reordering. */
+    merged.sectionOrder = sanitizeOrder(merged.sectionOrder);
+
     return merged;
+  }
+
+  /** Keep only known sections, de-duplicated, then fill in any that are missing. */
+  function sanitizeOrder(order) {
+    const seen = [];
+    (Array.isArray(order) ? order : []).forEach(function (key) {
+      if (DEFAULT_SECTION_ORDER.indexOf(key) !== -1 && seen.indexOf(key) === -1) {
+        seen.push(key);
+      }
+    });
+    DEFAULT_SECTION_ORDER.forEach(function (key) {
+      if (seen.indexOf(key) === -1) seen.push(key);
+    });
+    return seen;
   }
 
   let state = blankResume();
@@ -388,21 +420,30 @@
       return;
     }
 
+    /* Build each section once, then emit them in the user's order. Keeping the
+       order out of the markup means a template never has to know about it, and
+       adding a section is one entry here plus one key in DEFAULT_SECTION_ORDER. */
+    const parts = {
+      summary: section('Summary', clean(state.summary)
+        ? '<p class="res-para">' + esc(clean(state.summary)) + '</p>'
+        : ''),
+      experience: section('Experience', renderExperience(state.experience)),
+      education: section('Education', renderEducation(state.education)),
+      skills: section('Skills', renderSkills(state.skills)),
+      projects: section('Projects', renderProjects(state.projects))
+    };
+
+    const orderedBody = (state.sectionOrder || DEFAULT_SECTION_ORDER)
+      .map(function (key) { return parts[key] || ''; })
+      .join('');
+
     els.resume.innerHTML =
       '<header class="res-header">' +
         '<h1 class="res-name">' + esc(clean(p.fullName) || 'Your Name') + '</h1>' +
         (clean(p.jobTitle) ? '<p class="res-role">' + esc(clean(p.jobTitle)) + '</p>' : '') +
         renderContact(p) +
       '</header>' +
-
-      section('Summary', clean(state.summary)
-        ? '<p class="res-para">' + esc(clean(state.summary)) + '</p>'
-        : '') +
-
-      section('Experience', renderExperience(state.experience)) +
-      section('Education', renderEducation(state.education)) +
-      section('Skills', renderSkills(state.skills)) +
-      section('Projects', renderProjects(state.projects));
+      orderedBody;
   }
 
   /* ----------------------------------------------------------------------
@@ -559,6 +600,7 @@
 
     els.templateSelect.value = state.template || 'classic';
     syncTemplateChips();
+    syncSectionOrderToDom();
     els.accentInput.value = state.accent || '#2563eb';
 
     updateCounters();
@@ -647,6 +689,148 @@
       syncTemplateChips();
       renderResume();
       save();
+    });
+  });
+
+  /* ----------------------------------------------------------------------
+     Section reordering
+
+     The five body sections can be arranged in any order. The order lives in
+     state.sectionOrder and is applied by renderResume(), so it is shared by
+     every template and survives a template switch.
+
+     Dragging is bound to the grip in each card header rather than to the card,
+     so a drag can never begin inside an input. Cards are moved in the DOM and
+     the preview is re-rendered from the new order.
+     ---------------------------------------------------------------------- */
+
+  /** Read the current order from the DOM and persist it. */
+  function commitSectionOrder() {
+    const order = els.sectionCards
+      .map(function (card) { return card.dataset.section; })
+      .filter(function (key) { return DEFAULT_SECTION_ORDER.indexOf(key) !== -1; });
+
+    state.sectionOrder = sanitizeOrder(order);
+    syncSectionOrderToDom();
+    renderResume();
+    save();
+  }
+
+  /** Put the cards back in the order the state says, so a reload matches. */
+  function syncSectionOrderToDom() {
+    const parent = els.sectionCards.length ? els.sectionCards[0].parentNode : null;
+    if (!parent) return;
+
+    /* appendChild() removes and re-inserts a node, which blurs any focused
+       element inside it. Doing that when the DOM already matches would steal
+       focus from a field being typed in (or from the drag grip), so compare
+       first and do nothing when there is nothing to move. */
+    const current = els.sectionCards
+      .filter(function (card) { return card.parentNode === parent; })
+      .map(function (card) { return card.dataset.section; });
+    if (current.join() === state.sectionOrder.join()) return;
+
+    const focused = document.activeElement;
+
+    state.sectionOrder.forEach(function (key) {
+      const card = parent.querySelector('[data-section="' + key + '"]');
+      if (card) parent.appendChild(card);
+    });
+
+    /* Reordering moves nodes, so restore focus if it was inside the form. */
+    if (focused && focused !== document.activeElement && parent.contains(focused)) {
+      focused.focus();
+    }
+  }
+
+  /** Move a section by one position. Used by the keyboard path. */
+  function moveSection(key, delta) {
+    const order = sanitizeOrder(state.sectionOrder);
+    const from = order.indexOf(key);
+    const to = from + delta;
+    if (from === -1 || to < 0 || to >= order.length) return false;
+
+    order.splice(to, 0, order.splice(from, 1)[0]);
+    state.sectionOrder = order;
+    syncSectionOrderToDom();
+    renderResume();
+    save();
+    return true;
+  }
+
+  let dragKey = null;
+
+  els.sectionCards.forEach(function (card) {
+    const grip = card.querySelector('[data-drag-handle]');
+    if (!grip) return;
+
+    /* Drag starts from the grip only — never from the form fields. */
+    grip.addEventListener('dragstart', function (event) {
+      dragKey = card.dataset.section;
+      card.classList.add('is-dragging');
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        /* Firefox refuses to start a drag without any data set. */
+        event.dataTransfer.setData('text/plain', dragKey);
+      }
+    });
+
+    grip.addEventListener('dragend', function () {
+      dragKey = null;
+      els.sectionCards.forEach(function (c) {
+        c.classList.remove('is-dragging', 'is-drop-target', 'drop-before', 'drop-after');
+      });
+    });
+
+    card.addEventListener('dragover', function (event) {
+      if (!dragKey || dragKey === card.dataset.section) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+
+      const box = card.getBoundingClientRect();
+      const after = (event.clientY - box.top) > box.height / 2;
+      card.classList.toggle('drop-after', after);
+      card.classList.toggle('drop-before', !after);
+      card.classList.add('is-drop-target');
+    });
+
+    card.addEventListener('dragleave', function () {
+      card.classList.remove('is-drop-target', 'drop-before', 'drop-after');
+    });
+
+    card.addEventListener('drop', function (event) {
+      /* Stop the drop from reaching the <details> default behaviour, which would
+         otherwise toggle the card open or closed. */
+      event.preventDefault();
+      event.stopPropagation();
+
+      const targetKey = card.dataset.section;
+      const after = card.classList.contains('drop-after');
+      card.classList.remove('is-drop-target', 'drop-before', 'drop-after');
+
+      if (!dragKey || dragKey === targetKey) return;
+
+      const order = sanitizeOrder(state.sectionOrder);
+      const moving = order.splice(order.indexOf(dragKey), 1)[0];
+      let index = order.indexOf(targetKey);
+      if (after) index += 1;
+      order.splice(index, 0, moving);
+
+      state.sectionOrder = order;
+      syncSectionOrderToDom();
+      renderResume();
+      save();
+      dragKey = null;
+    });
+
+    /* Keyboard alternative: focus the grip and use the arrow keys. */
+    grip.addEventListener('keydown', function (event) {
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+      event.preventDefault();
+      const delta = event.key === 'ArrowUp' ? -1 : 1;
+      if (moveSection(card.dataset.section, delta)) {
+        grip.focus();
+      }
     });
   });
 

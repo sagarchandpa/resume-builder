@@ -425,7 +425,7 @@ Your support helps me dedicate more time to improving this project and building 
 
 <p align="center">
   <a href="https://buymeacoffee.com/sagarchandpa">
-    <img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD57?style=for-the-badge&amp;logo=buy-me-a-coffee&amp;logoColor=black" alt="Buy Me a Coffee" />
+    <img src="docs/images/buy-me-a-coffee-black.png" alt="Buy Me a Coffee" width="260" />
   </a>
 </p>
 

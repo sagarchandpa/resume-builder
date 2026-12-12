@@ -326,12 +326,15 @@ The app uses two keys:
 | `isHidden(key)` | True when that section should not appear on the resume. |
 | `syncVisibilityToDom()` | Reflects `state.sectionHidden` onto the five cards: `is-hidden` class, `aria-pressed`, and the toggle's label. No re-render, no save. |
 | `setSectionHidden(key, hidden)` | Adds or removes one key, then re-renders the preview and saves. The single code path behind both hide and show. |
+| `bulletToggle(item)` | Renders the per-entry "Show highlights as bullet points" checkbox. Absent `bullets` on the entry means on. |
+| `experience[].bullets` | Boolean, default `true`. Off renders each highlight line as its own paragraph instead of a list item. Not a new storage key — it lives on the entry beside the text it describes. |
 | `richHtml(text, opts)` | Renders a rich field through `window.RichText.toHtml()`. Plain text takes the same path and produces the same markup as before. |
 | `RichText.parse(text, linesAreBullets)` | Turns marker text into `{ type: 'p'|'ul'|'ol', items }` blocks. `linesAreBullets` reproduces the old one-bullet-per-line behaviour of experience highlights. |
 | `RichText.toHtml(text, opts)` | Escapes first, then emits only `<strong>`, `<em>`, `<u>`, `<ul>`, `<ol>`, `<li>` and `.res-num`. `opts.para` lets the caller keep its own wrapper element. |
 | `runsFromHtml(html, base)` | In `export-docx.js`: walks the parser's tags into `<w:b/>`, `<w:i/>`, `<w:u/>` runs. Takes HTML, not markers — see RICH-TEXT.md §6. |
 | `applyDesign()` | Writes `state.design` into inline custom properties on `#resume`. Called from `renderResume()`, next to the accent. Only non-default values are written, so the print/export token blocks keep their own rhythm. |
-| `normalizeDesign(design)` | Clamps and repairs a loaded design block; fills defaults when it is missing, which is how pre-feature saves keep working. |
+| `normalizeDesign(design)` | Clamps and repairs a loaded design block; fills defaults when it is missing, which is how pre-feature saves keep working. Also validates `headerAlign`, falling back to `template` for any unknown value. |
+| `headerAlign` design key | `template` (default) or `center`. Written as the class `align-header-center` on `#resume` rather than a custom property, so it can outrank Classic's own `text-align` and re-flow Compact's flex header. |
 | `initPreview()` | Owns the full-screen preview: copies `#resume` into `#preview-resume` on open, handles Esc / backdrop / ✕, keeps Tab inside the dialog, and binds the `P` shortcut. |
 | `syncSectionOrderToDom()` | Puts the form cards in `state.sectionOrder`, and does nothing when they already match so focus is not lost. |
 | `moveSection(key, delta)` | Moves one section by one place. Used by the ↑ / ↓ keyboard path on the drag grip. |

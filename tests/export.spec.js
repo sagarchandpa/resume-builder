@@ -295,6 +295,52 @@ test.describe('multi-page handling', () => {
   });
 });
 
+test.describe('bullet switch in exports', () => {
+  test('all four formats drop the markers when bullets are off', async ({ page }) => {
+    await openWithSample(page);
+
+    const onSvg = (await exportAs(page, 'svg')).buffer.toString('utf8');
+    const onDoc = readZip((await exportAs(page, 'docx')).buffer)['word/document.xml'].toString('utf8');
+    expect((onSvg.match(/<circle/g) || []).length).toBeGreaterThan(0);
+    expect((onDoc.match(/w:val="Bullet"/g) || []).length).toBeGreaterThan(0);
+
+    await page.locator('[data-index-bool="bullets"]').first().uncheck();
+    await page.waitForTimeout(300);
+
+    const svg = (await exportAs(page, 'svg')).buffer.toString('utf8');
+    expect((svg.match(/<circle/g) || []).length).toBe(0);
+    /* the words are still there */
+    expect(svg).toContain('Building and maintaining');
+    expect(svg).toContain('Implementing designs');
+
+    const doc = readZip((await exportAs(page, 'docx')).buffer)['word/document.xml'].toString('utf8');
+    expect((doc.match(/w:val="Bullet"/g) || []).length).toBe(0);
+    expect(doc).toContain('Building and maintaining');
+
+    expect(isPdf((await exportAs(page, 'pdf')).buffer)).toBe(true);
+    expect(isPng((await exportAs(page, 'png')).buffer)).toBe(true);
+  });
+
+  test('the numbered list is unaffected by the bullet switch', async ({ page }) => {
+    await openWithSample(page);
+    await page.evaluate(() => {
+      const K = 'resume-builder:data:v1';
+      const d = JSON.parse(localStorage.getItem(K));
+      d.experience[0].summary = 'A bare line\n1. First numbered\n2. Second numbered';
+      d.experience[0].bullets = false;
+      localStorage.setItem(K, JSON.stringify(d));
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForTimeout(400);
+
+    const doc = readZip((await exportAs(page, 'docx')).buffer);
+    const xml = doc['word/document.xml'].toString('utf8');
+    /* the bare line is a plain paragraph now, the numbered items are still a list */
+    expect((xml.match(/w:val="Bullet"/g) || []).length).toBe(2);
+    expect(doc['word/numbering.xml'].toString('utf8')).toContain('w:numFmt w:val="decimal"');
+  });
+});
+
 test.describe('rich text in exports', () => {
   const RICH = {
     summary: 'A **bold** claim and an _italic_ note with __underlined__ words.',
@@ -768,5 +814,130 @@ test.describe('error handling', () => {
     await exportAs(page, 'docx');
 
     expect(errors).toEqual([]);
+  });
+});
+
+test.describe('header alignment in exports', () => {
+  const setAlign = async (page, value) => {
+    await page.evaluate(() => {
+      const card = document.querySelector('#design-card');
+      if (card) card.open = true;
+    });
+    await page.locator(`[data-header-align="${value}"]`).click();
+    await page.waitForTimeout(200);
+  };
+
+  /* The name's <text> x in an exported SVG, and the sheet's own content width,
+     so "centred" can be checked as arithmetic rather than by eye. */
+  const svgNameX = (svg) => {
+    const m = svg.match(/<text[^>]*\bx="([\d.]+)"[^>]*>([^<]*)<\/text>/);
+    return m ? { x: parseFloat(m[1]), text: m[2] } : null;
+  };
+
+  test('SVG moves the header text when centring is applied', async ({ page }) => {
+    await openWithSample(page);
+    await setAlign(page, 'template');
+    const left = svgNameX((await exportAs(page, 'svg')).buffer.toString('utf8'));
+
+    await setAlign(page, 'center');
+    const centred = svgNameX((await exportAs(page, 'svg')).buffer.toString('utf8'));
+
+    expect(left.text).toBe(centred.text);
+    expect(centred.x).toBeGreaterThan(left.x + 50);
+  });
+
+  test('SVG keeps section headings where they were', async ({ page }) => {
+    await openWithSample(page);
+    const headingX = (svg) => {
+      const m = svg.match(/<text[^>]*\bx="([\d.]+)"[^>]*>SUMMARY<\/text>/i);
+      return m ? parseFloat(m[1]) : null;
+    };
+
+    await setAlign(page, 'template');
+    const before = headingX((await exportAs(page, 'svg')).buffer.toString('utf8'));
+    await setAlign(page, 'center');
+    const after = headingX((await exportAs(page, 'svg')).buffer.toString('utf8'));
+
+    expect(before).not.toBeNull();
+    expect(after).toBe(before);
+  });
+
+  test('DOCX centres only the three header paragraphs', async ({ page }) => {
+    await openWithSample(page);
+    await setAlign(page, 'template');
+    const left = readZip((await exportAs(page, 'docx')).buffer)['word/document.xml'].toString('utf8');
+    expect(left).not.toContain('<w:jc w:val="center"/>');
+
+    await setAlign(page, 'center');
+    const centred = readZip((await exportAs(page, 'docx')).buffer)['word/document.xml'].toString('utf8');
+
+    const centres = (centred.match(/<w:jc w:val="center"\/>/g) || []).length;
+    expect(centres).toBe(3);
+    expect(centred.match(/<w:pStyle w:val="Name"\/><w:jc w:val="center"\/>/)).not.toBeNull();
+    expect(centred.match(/<w:pStyle w:val="Role"\/><w:jc w:val="center"\/>/)).not.toBeNull();
+    expect(centred.match(/<w:pStyle w:val="Contact"\/><w:jc w:val="center"\/>/)).not.toBeNull();
+
+    // Section headings must not be centred.
+    expect(centred).not.toMatch(/<w:pStyle w:val="SectionHeading"\/><w:jc w:val="center"\/>/);
+  });
+
+  test('PDF and PNG stay valid in both alignments', async ({ page }) => {
+    await openWithSample(page);
+
+    await setAlign(page, 'template');
+    const leftPdf = await exportAs(page, 'pdf');
+    const leftPng = await exportAs(page, 'png');
+
+    await setAlign(page, 'center');
+    const centredPdf = await exportAs(page, 'pdf');
+    const centredPng = await exportAs(page, 'png');
+
+    for (const pdf of [leftPdf, centredPdf]) {
+      expect(isPdf(pdf.buffer)).toBe(true);
+      expect(pdfPageCount(pdf.buffer)).toBe(1);
+    }
+    for (const png of [leftPng, centredPng]) {
+      expect(isPng(png.buffer)).toBe(true);
+      expect(pngSize(png.buffer).width).toBeGreaterThan(700);
+    }
+
+    // A different render must actually produce different bytes.
+    expect(centredPng.buffer.equals(leftPng.buffer)).toBe(false);
+  });
+
+  test('the default export is byte-identical to the pinned baseline', async ({ page }) => {
+    await openWithSample(page);
+
+    /* These are the same hashes the other default-export tests pin. Header
+       alignment defaults to the template's own behaviour, so an untouched
+       resume must not change by a single byte. */
+    const svg = await exportAs(page, 'svg');
+    expect(crypto.createHash('sha256').update(svg.buffer).digest('hex'))
+      .toBe('c43b01d7831b40ec609e981cf8fb179ef74e34b4967f62895b67ab9bf89e3b51');
+
+    const png = await exportAs(page, 'png');
+    expect(crypto.createHash('sha256').update(png.buffer).digest('hex'))
+      .toBe('8dd705a19fadfc821e31d19d2b660d303cb4bd269d85d966102be2c83a964f27');
+
+    const docx = readZip((await exportAs(page, 'docx')).buffer);
+    expect(crypto.createHash('sha256').update(docx['word/document.xml']).digest('hex'))
+      .toBe('529844cfe8a0d4dbffc544fc0159519a942a571596546690859ff62d9bdda645');
+    expect(crypto.createHash('sha256').update(docx['word/styles.xml']).digest('hex'))
+      .toBe('be6d6d9f853fc731fe8e23913bad87953e8716e4a793318ae6a4363f67be7232');
+  });
+
+  test('centring survives the export path in every format', async ({ page }) => {
+    await openWithSample(page);
+    await setAlign(page, 'center');
+
+    for (const format of ['pdf', 'svg', 'png', 'docx']) {
+      const file = await exportAs(page, format);
+      expect(file.buffer.length, format).toBeGreaterThan(1000);
+    }
+
+    // The preview must still be centred afterwards.
+    const stillCentred = await page.evaluate(() =>
+      document.querySelector('#resume').className.includes('align-header-center'));
+    expect(stillCentred).toBe(true);
   });
 });

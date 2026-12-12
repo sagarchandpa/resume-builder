@@ -10,6 +10,64 @@
 
 ---
 
+## v1.18 — header alignment control
+
+Every template decided the resume header's alignment on its own: Classic centred it,
+the other four left it. The Design panel now has a **Header alignment** switch, so the
+name, job title and contact line can be centred on any template.
+
+| File | Change | Why |
+| --- | --- | --- |
+| `js/app.js` | `design.headerAlign` defaulting to `template`; normalized on load; segmented control wiring; the class is applied in `applyDesign()` | One more design value, stored exactly like the others |
+| `index.html` | Two-button segmented control in the Design panel's Typography group, with alignment icons | Reuses the existing `.segmented` component |
+| `css/style.css` | The scoped `.align-header-center` override, plus a re-flow for Compact's flex header | Display only; no token and no markup change |
+| `js/export-docx.js` | `w:jc` on the Name, Role and Contact paragraphs when centring is on | Word has no stylesheet to inherit from |
+| `tests/regression.spec.js` | 10 new tests | Default, switching, restoring, all five templates, persistence, back-compat, content safety, reset |
+| `tests/export.spec.js` | 6 new tests | SVG, DOCX, PDF, PNG, print, and the unchanged default hashes |
+| `docs/DESIGN-CUSTOMIZATION.md` | Header alignment documented, including why it is a class rather than a custom property | |
+| `README.md` | Design bullet mentions header alignment | |
+
+**Default behaviour is unchanged.** `"template"` means "however the template draws its
+header", so an untouched resume renders exactly as before — verified by the pinned
+SVG, PNG and DOCX hashes, which still match.
+
+---
+
+## v1.17a — per-entry bullet switch
+
+Experience highlights were always one bullet per line with no way out. Each job
+entry now has a **"Show highlights as bullet points"** checkbox, so a role can keep
+its dots while another reads as plain lines.
+
+| File | Status | What changed |
+| --- | --- | --- |
+| `js/app.js` | changed | `bullets: true` on a blank experience entry; `bulletToggle()` renders the switch under the highlights field; a `data-index-bool` branch in the input handler writes it to state; `renderResume()` passes `linesAreBullets` and `oneLinePerBlock` according to the setting |
+| `js/richtext.js` | changed | New `oneLinePerBlock` option, so switching bullets off keeps one paragraph per line instead of collapsing the highlights into a single flowing paragraph |
+| `js/export-docx.js` | changed | The entry's setting decides whether bare lines become `Bullet` list items or plain `Body` paragraphs |
+| `css/style.css` | changed | `.field-inline` for the checkbox; `.res-para.res-highlight` carries the same 16px left padding the bullet text had, so the words do not move |
+| `tests/regression.spec.js` | changed | New `bullet switch` group of six tests |
+| `tests/export.spec.js` | changed | New `bullet switch in exports` group of two tests |
+| `docs/RICH-TEXT.md` | changed | New §5 on the switch, and the scope noted in Limits |
+| `README.md`, `docs/DOCUMENTATION.md` | changed | Feature bullet, state key and function reference |
+| `CHANGELOG.md` | changed | This section |
+
+Three details that mattered:
+
+- **Absent means on.** `bullets !== false` is the test everywhere, so every save
+  written before this option existed loads with bullets and needs no migration.
+- **Off is one paragraph per line, not one paragraph.** A list of points should not
+  collapse into prose because the dots went away — hence `oneLinePerBlock` on the
+  parser.
+- **A Word bug caught by measuring.** The first version assigned the `Bullet` style
+  to every block in the fallback branch, so Word still drew dots while the sheet
+  showed plain text. The style is now chosen by block type. This is exactly the
+  kind of divergence that reading the code would not have shown.
+
+The text does not move: measured at an identical left edge (637px) with the switch
+on and off, and a `1. ` line stays a numbered list because a number is not a bullet.
+
+---
+
 ## v1.17 — rich text and bullet formatting
 
 Bold, italic, underline, bulleted lists and numbered lists in the four multiline

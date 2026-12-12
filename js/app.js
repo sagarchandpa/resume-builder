@@ -48,6 +48,11 @@
     designAccent: document.getElementById('design-accent'),
     designPalette: document.getElementById('design-palette'),
     designReset: document.getElementById('design-reset'),
+    /* A list, not a single element: the control is two buttons, as the paper
+       views already are. */
+    designHeaderAlign: Array.prototype.slice.call(
+      document.querySelectorAll('[data-header-align]')
+    ),
     accentInput: document.getElementById('accent-input'),
     saveStatus: document.getElementById('save-status'),
     saveDot: document.getElementById('save-dot'),
@@ -127,8 +132,19 @@
     lineHeight: 1.55,    // 1.2–1.9
     sectionGap: 18,      // px, 8–32
     itemGap: 12,         // px, 4–24
-    margin: 54          // px, 32–84
+    margin: 54,         // px, 32–84
+    /* 'template' follows whatever the template does with its header, which is
+       what every resume did before this setting existed: Classic centres, the
+       other four are left. 'center' forces centring on all five. There is no
+       explicit 'left' — templates that are already left need no override, and
+       adding one would force Classic away from its own design the moment the
+       value is normalised. */
+    headerAlign: 'template'
   };
+
+  /* The two values the header control can write. 'template' is the default and
+     means "leave the header as the template draws it"; only 'center' overrides. */
+  const HEADER_ALIGNS = ['template', 'center'];
 
   const DESIGN_LIMITS = {
     bodySize: [11, 17],
@@ -157,6 +173,10 @@
     Object.keys(DESIGN_LIMITS).forEach(function (key) {
       out[key] = designNumber(key, source[key]);
     });
+    /* Unknown or missing alignment falls back to the template's own behaviour,
+       so a save written before this setting existed loads unchanged. */
+    out.headerAlign = HEADER_ALIGNS.indexOf(source.headerAlign) === -1
+      ? DESIGN_DEFAULTS.headerAlign : source.headerAlign;
     return out;
   }
 
@@ -451,9 +471,28 @@
     return items.map(function (job) {
       /* Highlights were always one bullet per line, so a line without a marker
          is still a bullet. `linesAreBullets` preserves that, which is what keeps
-         an unformatted resume identical to earlier releases. */
+         an unformatted resume identical to earlier releases.
+
+         With the entry's Bullets switch off, the same lines render as plain
+         paragraphs instead — the text and any inline formatting are unchanged,
+         only the dot goes away. '1.' lines stay a numbered list, because a number
+         is not a bullet and the user asked for it explicitly. */
+      const wantsBullets = job.bullets !== false;
       const bulletHtml = clean(job.summary)
-        ? richHtml(clean(job.summary), { linesAreBullets: true })
+        ? (wantsBullets
+            ? richHtml(clean(job.summary), { linesAreBullets: true })
+            : richHtml(clean(job.summary), {
+                linesAreBullets: false,
+                /* Each highlight stays its own line: a list of points should not
+                   collapse into one flowing paragraph just because the dots are
+                   gone. */
+                oneLinePerBlock: true,
+                /* Aligned with the bullet text so switching the marker off does
+                   not move the words. */
+                para: function (inner) {
+                  return '<p class="res-para res-highlight">' + inner + '</p>';
+                }
+              }))
         : '';
 
       return (
@@ -599,6 +638,15 @@
        exported file. Any other value is applied evenly to every side. */
     setOrClear('--sheet-pad', d.margin + 'px',
       d.margin === DESIGN_DEFAULTS.margin);
+
+    /* Header alignment. A class rather than a custom property: the override has
+       to beat `.template-classic .res-header { text-align: center }`, which is a
+       class-plus-element selector, and a custom property holding a keyword would
+       still lose to that rule. The class is written on #resume, outside the
+       sheet's inner markup, so it reaches the clone the exporters take but never
+       lands in the resume content itself. Toggled every call, both ways, because
+       this runs on each render and a stale class would stick. */
+    els.resume.classList.toggle('align-header-center', d.headerAlign === 'center');
   }
 
   function renderResume() {
@@ -667,7 +715,10 @@
       listEl: els.experienceList,
       title: 'Experience',
       blank: function () {
-        return { role: '', company: '', location: '', start: '', end: '', summary: '' };
+        /* `bullets: false` turns each highlight line into a plain paragraph
+           instead of a bullet dot. Absent means bullets, which is what every
+           save written before this option existed means too. */
+        return { role: '', company: '', location: '', start: '', end: '', summary: '', bullets: true };
       },
       label: function (item, index) {
         return clean(item.role) || 'Experience ' + (index + 1);
@@ -688,7 +739,8 @@
             '<textarea rows="4" data-index-field="summary" placeholder="What you built or improved in this role">' +
               esc(item.summary) +
             '</textarea>' +
-          '</label>'
+          '</label>' +
+          bulletToggle(item)
         );
       }
     },
@@ -755,6 +807,23 @@
       }
     }
   };
+
+  /**
+   * The per-entry "Bullets" switch under the highlights field.
+   *
+   * A checkbox, not a button: it is a persistent setting rather than an action,
+   * so it should read its own state to a screen reader. Unchecked means the
+   * highlight lines render as plain paragraphs.
+   */
+  function bulletToggle(item) {
+    const on = item.bullets !== false;               // absent means bullets
+    return (
+      '<label class="field-inline">' +
+        '<input type="checkbox" data-index-bool="bullets"' + (on ? ' checked' : '') + ' />' +
+        '<span>Show highlights as bullet points</span>' +
+      '</label>'
+    );
+  }
 
   /** One labelled text input, used by the builders above. */
   function field(label, fieldName, value, placeholder) {
@@ -840,6 +909,20 @@
     const target = event.target;
 
     // A field inside a repeatable item
+    /* Checkbox settings on a repeat item (currently just `bullets`). */
+    if (target.dataset.indexBool) {
+      const itemEl = target.closest('.repeat-item');
+      if (!itemEl) return;
+      const index = Number(itemEl.dataset.index);
+      const key = itemEl.parentElement.id.replace('-list', '');
+      if (!state[key] || !state[key][index]) return;
+
+      state[key][index][target.dataset.indexBool] = target.checked;
+      renderResume();
+      save();
+      return;
+    }
+
     if (target.dataset.indexField) {
       const itemEl = target.closest('.repeat-item');
       if (!itemEl) return;
@@ -1736,7 +1819,17 @@
       const accentOut = document.getElementById('design-accent-out');
       if (accentOut) accentOut.textContent = String(state.accent || '#2563eb').toLowerCase();
 
+      syncHeaderAlign();
       syncPalette();
+    }
+
+    /** Mark whichever header alignment is active. */
+    function syncHeaderAlign() {
+      const current = normalizeDesign(state.design).headerAlign;
+      els.designHeaderAlign.forEach(function (btn) {
+        btn.setAttribute('aria-pressed',
+          btn.dataset.headerAlign === current ? 'true' : 'false');
+      });
     }
 
     /** Mark the swatch that matches the current accent, if any. */
@@ -1761,6 +1854,14 @@
     els.designFont.addEventListener('change', function () {
       state.design.font = els.designFont.value;
       commit();
+    });
+
+    els.designHeaderAlign.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.design.headerAlign = btn.dataset.headerAlign;
+        syncHeaderAlign();
+        commit();
+      });
     });
 
     SLIDERS.forEach(function (row) {

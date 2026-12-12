@@ -299,7 +299,11 @@
       bodySize: num(d.bodySize, DESIGN_DEFAULTS.bodySize),
       headingSize: num(d.headingSize, DESIGN_DEFAULTS.headingSize),
       lineHeight: num(d.lineHeight, DESIGN_DEFAULTS.lineHeight),
-      margin: num(d.margin, DESIGN_DEFAULTS.margin)
+      margin: num(d.margin, DESIGN_DEFAULTS.margin),
+      /* Only 'center' is an override; anything else leaves the header as Word
+         lays it out, which is what every DOCX produced before this key existed
+         looked like. */
+      headerAlign: d.headerAlign === 'center' ? 'center' : 'template'
     };
   }
 
@@ -311,19 +315,27 @@
 
   /* ---------------------------------------------------- document body ---- */
 
-  function buildDocument(state, accent) {
+  function buildDocument(state, accent, design) {
     var p = state.personal || {};
     var blocks = [];
     var numId = 1;
 
+    /* The header block is the only thing the alignment setting is allowed to
+       touch. Word has no equivalent of a template's stylesheet, so the choice
+       arrives as an explicit w:jc on these three paragraphs rather than being
+       inherited from a style; section headings and body paragraphs are never
+       given one. Undefined on 'template', so a default document keeps the
+       style-driven layout and its bytes stay exactly as before. */
+    var headerAlign = design && design.headerAlign === 'center' ? 'center' : undefined;
+
     /* ---- header: name, role, contact ---- */
     blocks.push(para(run((p.fullName || 'Your Name'), { bold: true, size: 20 }), {
-      style: 'Name', spacingAfter: 60
+      style: 'Name', align: headerAlign, spacingAfter: 60
     }));
 
     if (p.jobTitle) {
       blocks.push(para(run(p.jobTitle, { size: 11, colour: accent }), {
-        style: 'Role', spacingAfter: 40
+        style: 'Role', align: headerAlign, spacingAfter: 40
       }));
     }
 
@@ -340,7 +352,7 @@
 
     if (contact.length) {
       blocks.push(para(run(contact.join('  ·  '), { size: 9, colour: '#4B5363' }), {
-        style: 'Contact', spacingAfter: 120
+        style: 'Contact', align: headerAlign, spacingAfter: 120
       }));
     }
 
@@ -379,7 +391,10 @@
 
         /* Rich highlights: a "1." line becomes a real numbered list, a bare or
            "-" line a bullet, matching what the sheet shows. */
-        var rich = window.RichText ? window.RichText.parse(job.summary, true) : null;
+        /* The entry's Bullets switch decides whether bare lines are list items.
+           With it off they are plain paragraphs, matching the sheet. */
+        var wantsBullets = job.bullets !== false;
+        var rich = window.RichText ? window.RichText.parse(job.summary, wantsBullets) : null;
         var bulletId = numId;
 
         if (rich) {
@@ -391,19 +406,29 @@
               });
               numId += 1;
             } else {
+              /* A plain-paragraph block (Bullets switch off) must NOT carry the
+                 Bullet style or a numId — that is what drew a dot in Word while
+                 the sheet showed plain text. */
               block.items.forEach(function (item) {
                 var runs = runsFromHtml(item.html, { size: 10 });
-                blocks.push(para(runs, { style: 'Bullet', numId: bulletId }));
+                if (block.type === 'ul') {
+                  blocks.push(para(runs, { style: 'Bullet', numId: bulletId }));
+                } else {
+                  blocks.push(para(runs, { style: 'Body' }));
+                }
               });
             }
           });
           numId += 1;
         } else {
           String(job.summary || '').split('\n').forEach(function (line) {
-            var text = line.trim();
+            var text = line.trim().replace(/^[-•*]\s*/, '');
             if (!text) return;
-            blocks.push(para(run(text.replace(/^[-•*]\s*/, ''), { size: 10 }),
-              { style: 'Bullet', numId: numId }));
+            if (wantsBullets) {
+              blocks.push(para(run(text, { size: 10 }), { style: 'Bullet', numId: numId }));
+            } else {
+              blocks.push(para(run(text, { size: 10 }), { style: 'Body' }));
+            }
           });
           numId += 1;
         }
@@ -660,7 +685,7 @@
     var files = [
       { name: '[Content_Types].xml', data: utf8(CONTENT_TYPES) },
       { name: '_rels/.rels', data: utf8(ROOT_RELS) },
-      { name: 'word/document.xml', data: utf8(DOCUMENT(buildDocument(state, accent), design)) },
+      { name: 'word/document.xml', data: utf8(DOCUMENT(buildDocument(state, accent, design), design)) },
       { name: 'word/styles.xml', data: utf8(STYLES(accent, design)) },
       { name: 'word/numbering.xml', data: utf8(numberingXml(buildDocument.usedDecimalList)) },
       { name: 'word/_rels/document.xml.rels', data: utf8(DOC_RELS) },

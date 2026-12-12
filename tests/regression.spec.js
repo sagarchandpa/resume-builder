@@ -250,6 +250,140 @@ test.describe('editor', () => {
   });
 });
 
+test.describe('bullet switch', () => {
+  const toggle = () => '[data-index-bool="bullets"]';
+
+  test('every job entry has a bullet switch, on by default', async ({ page }) => {
+    await openWithSample(page);
+    const count = await page.locator(toggle()).count();
+    const entries = await page.locator('#experience-list .repeat-item').count();
+    expect(count).toBe(entries);
+    for (let i = 0; i < count; i++) {
+      await expect(page.locator(toggle()).nth(i)).toBeChecked();
+    }
+  });
+
+  test('switching bullets off replaces the dots with plain lines', async ({ page }) => {
+    await openWithSample(page);
+    expect(await page.$$eval('#resume ul.res-bullets li', e => e.length)).toBe(3);
+
+    await page.locator(toggle()).first().uncheck();
+    await page.waitForTimeout(250);
+
+    /* no list element left on the sheet at all */
+    expect(await page.$$eval('#resume ul.res-bullets li', e => e.length)).toBe(0);
+
+    /* each highlight is still its own line, not one run-together paragraph */
+    const lines = await page.$$eval('#resume .res-highlight', e => e.map(x => x.textContent.trim()));
+    expect(lines.length).toBe(3);
+    expect(lines[0]).toContain('Building and maintaining');
+    expect(lines[1]).toContain('Working with jQuery');
+    expect(lines[2]).toContain('Implementing designs');
+
+    /* the text does not move sideways: same left edge as the bullet text had */
+    const plainLeft = await page.evaluate(() => {
+      const p = document.querySelector('#resume .res-highlight');
+      const r = document.createRange(); r.selectNodeContents(p);
+      return Math.round(r.getBoundingClientRect().left);
+    });
+    await page.locator(toggle()).first().check();
+    await page.waitForTimeout(250);
+    const bulletLeft = await page.evaluate(() => {
+      const li = document.querySelector('#resume ul.res-bullets li');
+      const r = document.createRange(); r.selectNodeContents(li);
+      return Math.round(r.getBoundingClientRect().left);
+    });
+    expect(plainLeft).toBe(bulletLeft);
+  });
+
+  test('inline formatting survives switching the bullets off', async ({ page }) => {
+    await openWithSample(page);
+    await page.evaluate(() => {
+      const K = 'resume-builder:data:v1';
+      const d = JSON.parse(localStorage.getItem(K));
+      d.experience[0].summary = 'Built **fast** pages\nLed __three__ developers\n1. Numbered stays numbered';
+      localStorage.setItem(K, JSON.stringify(d));
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForTimeout(400);
+
+    await page.locator(toggle()).first().uncheck();
+    await page.waitForTimeout(250);
+
+    /* bold and underline still render */
+    expect(await page.$$eval('#resume .res-highlight strong', e => e.map(x => x.textContent)))
+      .toEqual(['fast']);
+    expect(await page.$$eval('#resume .res-highlight u', e => e.map(x => x.textContent)))
+      .toEqual(['three']);
+    /* a "1." line stays a numbered list: a number is not a bullet */
+    expect(await page.$$eval('#resume ol.res-bullets-num li', e => e.length)).toBe(1);
+  });
+
+  test('the switch is per entry, not global', async ({ page }) => {
+    await openWithSample(page);
+    /* add a second job so there are two entries to differ */
+    await page.click('[data-add="experience"]');
+    await page.waitForTimeout(300);
+    const sw = page.locator(toggle());
+    expect(await sw.count()).toBe(2);
+
+    await sw.first().uncheck();
+    await page.waitForTimeout(250);
+    expect(await page.locator(toggle()).first().isChecked()).toBe(false);
+    expect(await page.locator(toggle()).nth(1).isChecked()).toBe(true);
+
+    /* the first entry's three bullets are gone, the second's are untouched */
+    const state = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('resume-builder:data:v1')).experience.map(x => x.bullets));
+    await expect.poll(() => page.evaluate(() =>
+      JSON.parse(localStorage.getItem('resume-builder:data:v1')).experience.map(x => x.bullets)))
+      .toEqual([false, true]);
+  });
+
+  test('the choice survives a reload and defaults to bullets for older saves', async ({ page }) => {
+    await openWithSample(page);
+    await page.locator(toggle()).first().uncheck();
+    await expect.poll(() => page.evaluate(() =>
+      JSON.parse(localStorage.getItem('resume-builder:data:v1')).experience[0].bullets))
+      .toBe(false);
+
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForTimeout(400);
+    expect(await page.locator(toggle()).first().isChecked()).toBe(false);
+    expect(await page.$$eval('#resume .res-highlight', e => e.length)).toBe(3);
+
+    /* a save from before this option existed has no `bullets` key at all */
+    await page.evaluate(() => {
+      const K = 'resume-builder:data:v1';
+      const d = JSON.parse(localStorage.getItem(K));
+      d.experience.forEach(function (x) { delete x.bullets; });
+      localStorage.setItem(K, JSON.stringify(d));
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForTimeout(400);
+    await expect(page.locator(toggle()).first()).toBeChecked();
+    expect(await page.$$eval('#resume ul.res-bullets li', e => e.length)).toBe(3);
+  });
+
+  test('pluralised entries keep their own setting while reordering', async ({ page }) => {
+    await openWithSample(page);
+    await page.click('[data-add="experience"]');
+    await page.waitForTimeout(300);
+    await page.locator(toggle()).first().uncheck();
+    await expect.poll(() => page.evaluate(() =>
+      JSON.parse(localStorage.getItem('resume-builder:data:v1')).experience.map(x => x.bullets)))
+      .toEqual([false, true]);
+
+    /* remove the first entry: the second keeps bullets on */
+    await page.locator('#experience-list .repeat-item').first()
+      .locator('[data-remove]').click();
+    await page.waitForTimeout(300);
+    await expect.poll(() => page.evaluate(() =>
+      JSON.parse(localStorage.getItem('resume-builder:data:v1')).experience.map(x => x.bullets)))
+      .toEqual([true]);
+  });
+});
+
 test.describe('rich text formatting', () => {
   /* Education and Projects also render .res-para, and Experience has its own
      bullets, so counting across the whole sheet gives false positives. Everything
@@ -1206,3 +1340,222 @@ test.describe('print path', () => {
 async function openSamplePrint(page) {
   await openWithSample(page);
 }
+
+test.describe('header alignment', () => {
+  /* The ink centre of an element's own text. A getBoundingClientRect on the
+     element measures the full-width box, which sits at the same place whatever
+     the alignment, so it proves nothing — the range is the real test. */
+  const headerState = (page) => page.evaluate(() => {
+    const ink = (el) => {
+      if (!el) return null;
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      const b = r.getBoundingClientRect();
+      return Math.round((b.left + b.width / 2) * 10) / 10;
+    };
+    const sheet = document.querySelector('#resume').getBoundingClientRect();
+    const h = document.querySelector('.res-header');
+    return {
+      align: getComputedStyle(h).textAlign,
+      cls: document.querySelector('#resume').className,
+      nameCentre: ink(document.querySelector('.res-name')),
+      roleCentre: ink(document.querySelector('.res-role')),
+      contactCentre: ink(document.querySelector('.res-contact')),
+      titleCentre: ink(document.querySelector('.res-section-title')),
+      sheetCentre: Math.round((sheet.left + sheet.width / 2) * 10) / 10,
+      pressed: Array.from(document.querySelectorAll('[data-header-align]'))
+        .filter((b) => b.getAttribute('aria-pressed') === 'true')
+        .map((b) => b.dataset.headerAlign)
+    };
+  });
+
+  /* Idempotent on purpose: the panel is a <details>, so clicking the summary a
+     second time closes it and the buttons never become visible. */
+  const setAlign = async (page, value) => {
+    await page.evaluate(() => {
+      const card = document.querySelector('#design-card');
+      if (card) card.open = true;
+    });
+    await page.locator(`[data-header-align="${value}"]`).click();
+    await page.waitForTimeout(150);
+  };
+
+  test('the control is in the design panel and defaults to template alignment', async ({ page }) => {
+    await openWithSample(page);
+    await page.click('#design-card > summary');
+
+    const buttons = page.locator('#design-card [data-header-align]');
+    await expect(buttons).toHaveCount(2);
+    await expect(page.locator('[data-header-align="template"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-header-align="center"]')).toHaveAttribute('aria-pressed', 'false');
+
+    // Left is the default, and for the sample's modern template that means a
+    // left-aligned name, not a centred one.
+    const before = await headerState(page);
+    expect(before.align).toBe('start');
+    expect(before.nameCentre).toBeLessThan(before.sheetCentre - 50);
+    expect(before.cls).not.toContain('align-header-center');
+  });
+
+  test('switching to center centres the name, job title and contact line', async ({ page }) => {
+    await openWithSample(page);
+    const before = await headerState(page);
+    await setAlign(page, 'center');
+    const after = await headerState(page);
+
+    expect(after.align).toBe('center');
+    expect(after.cls).toContain('align-header-center');
+    for (const key of ['nameCentre', 'roleCentre', 'contactCentre']) {
+      expect(Math.abs(after[key] - after.sheetCentre)).toBeLessThan(1.5);
+    }
+    // and it really moved
+    expect(after.nameCentre).toBeGreaterThan(before.nameCentre);
+  });
+
+  test('switching back to left restores the original layout exactly', async ({ page }) => {
+    await openWithSample(page);
+    const before = await headerState(page);
+    await setAlign(page, 'center');
+    await setAlign(page, 'template');
+    const after = await headerState(page);
+
+    expect(after.align).toBe(before.align);
+    expect(after.nameCentre).toBe(before.nameCentre);
+    expect(after.contactCentre).toBe(before.contactCentre);
+    expect(after.cls).toBe(before.cls);
+  });
+
+  test('section headings and body content never move', async ({ page }) => {
+    await openWithSample(page);
+    const before = await headerState(page);
+    await setAlign(page, 'center');
+    const after = await headerState(page);
+
+    // The sample's modern template keeps its section titles left-aligned.
+    expect(after.titleCentre).toBe(before.titleCentre);
+    const body = await page.evaluate(() => {
+      const el = document.querySelector('.res-bullets, .res-para, .res-skill-row');
+      return el ? getComputedStyle(el).textAlign : 'none';
+    });
+    expect(body).not.toBe('center');
+  });
+
+  test('the choice survives a reload', async ({ page }) => {
+    await openWithSample(page);
+    await setAlign(page, 'center');
+
+    // save() is debounced
+    await expect.poll(async () => page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('resume-builder:data:v1') || '{}');
+      return s.design && s.design.headerAlign;
+    })).toBe('center');
+
+    await page.reload();
+    const after = await headerState(page);
+    expect(after.align).toBe('center');
+    expect(after.pressed).toEqual(['center']);
+    expect(Math.abs(after.nameCentre - after.sheetCentre)).toBeLessThan(1.5);
+  });
+
+  test('works across all five templates', async ({ page }) => {
+    await openWithSample(page);
+    const templates = ['modern', 'minimal', 'classic', 'creative', 'compact'];
+    const results = [];
+
+    for (const template of templates) {
+      await page.evaluate((tpl) => {
+        const el = document.querySelector('#template-select');
+        el.value = tpl;
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      }, template);
+      await page.waitForTimeout(150);
+
+      await setAlign(page, 'template');
+      const left = await headerState(page);
+      await setAlign(page, 'center');
+      const centred = await headerState(page);
+
+      results.push({
+        template,
+        leftAlign: left.align,
+        centredAlign: centred.align,
+        nameOffCentre: centred.nameCentre - centred.sheetCentre,
+        contactOffCentre: centred.contactCentre - centred.sheetCentre,
+        titleUnmoved: centred.titleCentre === left.titleCentre
+      });
+    }
+
+    for (const r of results) {
+      expect(r.centredAlign, r.template).toBe('center');
+      expect(Math.abs(r.nameOffCentre), r.template).toBeLessThan(1.5);
+      expect(Math.abs(r.contactOffCentre), r.template).toBeLessThan(1.5);
+      expect(r.titleUnmoved, r.template).toBe(true);
+    }
+
+    // Classic is the one template that centres on its own, so its template
+    // state must still report centred; the other four must not.
+    expect(results.find((r) => r.template === 'classic').leftAlign).toBe('center');
+    for (const r of results.filter((r) => r.template !== 'classic')) {
+      expect(r.leftAlign, r.template).toBe('start');
+    }
+  });
+
+  test('a save written before the setting existed still loads', async ({ page }) => {
+    await openWithSample(page);
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('resume-builder:data:v1'));
+      delete s.design.headerAlign;
+      localStorage.setItem('resume-builder:data:v1', JSON.stringify(s));
+    });
+    await page.reload();
+
+    const after = await headerState(page);
+    expect(after.pressed).toEqual(['template']);
+    expect(after.align).toBe('start');
+    await expect(page.locator('.res-name')).toHaveText(/./);
+  });
+
+  test('an unknown alignment value falls back to template alignment', async ({ page }) => {
+    await openWithSample(page);
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('resume-builder:data:v1'));
+      s.design.headerAlign = 'sideways';
+      localStorage.setItem('resume-builder:data:v1', JSON.stringify(s));
+    });
+    await page.reload();
+
+    const after = await headerState(page);
+    expect(after.pressed).toEqual(['template']);
+    expect(after.cls).not.toContain('align-header-center');
+  });
+
+  test('switching alignment never changes resume content', async ({ page }) => {
+    await openWithSample(page);
+    const read = () => page.evaluate(() =>
+      JSON.stringify(JSON.parse(localStorage.getItem('resume-builder:data:v1'))));
+    const before = await read();
+
+    await setAlign(page, 'center');
+    await expect.poll(read).not.toBe(before);
+    await setAlign(page, 'template');
+    await page.waitForTimeout(600);
+
+    const strip = (json) => {
+      const s = JSON.parse(json);
+      if (s.design) delete s.design.headerAlign;
+      return JSON.stringify(s);
+    };
+    expect(strip(await read())).toBe(strip(before));
+  });
+
+  test('Reset design returns the header to template alignment', async ({ page }) => {
+    await openWithSample(page);
+    await setAlign(page, 'center');
+    await page.click('#design-reset');
+    await page.waitForTimeout(200);
+
+    const after = await headerState(page);
+    expect(after.cls).not.toContain('align-header-center');
+    await expect(page.locator('[data-header-align="template"]')).toHaveAttribute('aria-pressed', 'true');
+  });
+});

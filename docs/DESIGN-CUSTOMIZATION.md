@@ -14,6 +14,7 @@ out for if you change it. This is the companion to the implementation in
 | Typography | Font | 7 system stacks | Template default | Whole sheet |
 | Typography | Body size | 11–17 px | 13.5 | Every size on the sheet, proportionally |
 | Typography | Heading size | 9–15 px | 11.5 | Section headings only |
+| Typography | Header alignment | Left / Center | Left | Name, job title and contact line only |
 | Colour | Palette | 7 presets | Blue `#2563eb` | The single `state.accent` |
 | Colour | Accent picker | Any hex | `#2563eb` | Same value as the top-bar picker |
 | Spacing | Line spacing | 1.2–1.9 | 1.55 | Global `line-height` |
@@ -22,6 +23,21 @@ out for if you change it. This is the companion to the implementation in
 | Spacing | Page margin | 32–84 px | 54 | Sheet padding, all four sides |
 
 **Reset design** returns every one of these — and the accent — to its default.
+
+### Header alignment is the exception
+
+Header alignment is not a font, a colour or a spacing value, so it does not map
+onto a custom property: the override has to beat
+`.template-classic .res-header { text-align: center }`, and it has to re-flow
+Compact's flex header rather than just re-align text inside it. It is written as
+a **class on `#resume`** instead. Nothing else about the panel changes, and the
+class is toggled on every render so it can never go stale.
+
+`"template"` is the default and means "leave the header as the template draws
+it" — which is exactly what the app did before this control existed. Classic
+centres; the other four are left. Only `"center"` is an override. That keeps an
+untouched resume pixel-identical, and it is why the exports of a default resume
+are byte-for-byte unchanged.
 
 ---
 
@@ -98,7 +114,8 @@ design: {
   lineHeight: 1.55,    // 1.2–1.9
   sectionGap: 18,      // 8–32
   itemGap: 12,         // 4–24
-  margin: 54          // 32–84
+  margin: 54,         // 32–84
+  headerAlign: "template" | "center"
 }
 ```
 
@@ -119,6 +136,15 @@ design: {
 | --- | --- | --- |
 | PDF / SVG / PNG | Clones `#resume`, copies inline style, reads computed style | **None** |
 | DOCX | Re-authors from `state`, so it reads `state.design` explicitly | `js/export-docx.js` |
+| Browser print | The same `#resume` element, so the class is already on it | **None** |
+
+Header alignment rides on the same three paths without any exporter work beyond
+Word, because `cloneNode` copies the class and `export-core.js` already centres a
+line from the computed `text-align` it measures. DOCX has no stylesheet to
+inherit from, so the choice arrives as an explicit `w:jc` on the **Name, Role and
+Contact paragraphs only**, and only when centring is on. Section-heading and body
+paragraphs are never given one, which is what keeps Classic's centred headings
+from being disturbed.
 
 The Word export is the only one that needed work, because it is a semantic
 re-author rather than a copy of the sheet. It maps:
@@ -157,3 +183,25 @@ accept the design while keeping their ratios, and section ordering is unaffected
 carries font/size/line spacing/margins, SVG carries the accent and family while PNG
 and PDF stay valid, and **the default design reproduces the exact pre-feature
 hashes** for SVG, PNG and `word/styles.xml`.
+
+### Header alignment (v1.18)
+
+`tests/regression.spec.js` → `header alignment` (10 tests): the control exists in the
+panel with Left pressed by default; Center moves the name, job title and contact
+line onto the sheet's centre line; switching back restores the original geometry
+exactly; section headings and body text never move; the choice survives a reload; all
+five templates centre correctly, with Classic reported as centred even in its
+template state; a save with no `headerAlign` and a save with a junk value both fall
+back to template alignment; switching alignment leaves every other field of the
+stored resume untouched; and Reset design returns the header to the template.
+
+`tests/export.spec.js` → `header alignment in exports` (6 tests): the SVG moves the
+header text but not the section headings; DOCX emits exactly three `w:jc center`
+properties, on Name, Role and Contact, and none on SectionHeading; PDF and PNG stay
+valid and single-page in both alignments; **the default export still matches the
+pinned SVG, PNG and DOCX hashes**; and centring survives exporting all four formats.
+
+Geometry is measured with a `Range` over the element's contents, never with
+`getBoundingClientRect` on the element: the header boxes are full-width, so their
+rectangles sit in the same place whichever way the text inside is aligned and would
+pass a broken implementation.

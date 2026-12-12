@@ -1398,6 +1398,37 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 }
 .res-contact span { position: relative; }
 
+/* Header alignment override.
+
+   Scoped to #resume so it can only ever reach the previewed sheet and its export
+   clone, never a form. Written as `#resume.align-header-center .res-header` so it
+   outranks `.template-classic .res-header`, which is the one template that sets
+   its own alignment — with only two classes and an element the specificity would
+   tie and source order would decide, which is too fragile to rely on.
+
+   Only the three header elements are touched: name, role and contact line.
+   Section headings and body content are never selected, so they keep the
+   template's own alignment (Classic centres its section titles and must go on
+   doing so). The contact row is a flex container, so `justify-content` centres
+   the whole row as a unit; the `text-align` on top of it covers the case where
+   the row wraps to one item per line.
+
+   Compact draws its header as a flex row with `space-between`, which lays the
+   name out on the left and the role on the right. Alignment on the text inside
+   those boxes changes nothing there, so its header is re-flowed into a centred
+   column instead. Scoped to the header only -- compact's body is untouched. */
+#resume.align-header-center .res-header { text-align: center; }
+#resume.align-header-center .res-header .res-contact { justify-content: center; }
+
+#resume.align-header-center.template-compact .res-header {
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0;
+}
+#resume.align-header-center.template-compact .res-name,
+#resume.align-header-center.template-compact .res-role { width: 100%; }
+
 .res-section { margin-top: var(--sheet-section-gap, 18px); }
 
 .res-section-title {
@@ -1781,6 +1812,20 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   justify-content: flex-end;
 }
 
+/* Header alignment. Reuses .segmented, so it inherits the pressed/hover/focus
+   states the paper-view control already has. Two things are undone here: the
+   generic .segmented button::before dot, which exists only to show a paper
+   colour and would leave an empty circle in front of these labels, and the
+   forced 8px gap it leaves behind. The two inline SVGs inside each button are
+   the visual indicator of what the option does. */
+.align-control button::before { display: none; }
+.align-control button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.align-control svg { fill: currentColor; flex: 0 0 auto; }
+
 /* ---------- Section reordering ----------
    The grip sits in the card header so a drag can never start inside a form
    field. `order` keeps it right-aligned without reshuffling the existing
@@ -1862,6 +1907,29 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 .rt-italic    { font-style: italic; }
 .rt-underline { text-decoration: underline; }
 
+/* Inline checkbox setting under a field, e.g. "Show highlights as bullet points". */
+.field-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  cursor: pointer;
+  user-select: none;
+}
+.field-inline input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.field-inline input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .rt-sep {
   width: 1px;
   height: 16px;
@@ -1876,6 +1944,17 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 .res-para em { font-style: italic; }
 .res-bullets u,
 .res-para u { text-decoration: underline; text-underline-offset: 2px; }
+
+/* Plain highlights (an entry with its Bullets switch off). The paragraph sits on
+   the same 16px line the bullet text uses, so switching bullets off changes the
+   marker and nothing else — the text does not jump sideways or close up. */
+.res-para.res-highlight {
+  padding-left: 16px;
+  margin-top: var(--sheet-bullet-gap, 3px);
+}
+.res-para.res-highlight:first-of-type {
+  margin-top: 6px;
+}
 
 /* Numbered lists: the marker is real inline text (see js/richtext.js) so the SVG
    walker captures it. The list keeps the same indent and rhythm as a bullet list

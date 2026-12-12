@@ -148,6 +148,27 @@
               <input type="range" id="design-heading-size" min="9" max="15" step="0.5" value="11.5" />
               <output class="design-value" for="design-heading-size" id="design-heading-size-out">11.5 px</output>
             </label>
+
+            <!-- Header alignment. "Left" is the default and means "however the
+                 template draws its header", so Classic keeps its centred name and
+                 the other four stay as they are. Only "Center" forces centring.
+                 Two options, so a radio group in disguise: aria-pressed on each
+                 button, as the paper-view control already does. -->
+            <div class="design-row design-row--wrap">
+              <span class="design-label" id="design-header-align-label">Header alignment</span>
+              <div class="segmented align-control" role="group" aria-labelledby="design-header-align-label">
+                <button type="button" data-header-align="template" aria-pressed="true"
+                        title="Left — the template's own alignment">
+                  <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true" focusable="false"><rect x="0" y="1.6" width="12" height="1.7" rx=".85"/><rect x="0" y="5.15" width="8" height="1.7" rx=".85"/><rect x="0" y="8.7" width="10.5" height="1.7" rx=".85"/></svg>
+                  Left
+                </button>
+                <button type="button" data-header-align="center" aria-pressed="false"
+                        title="Centre the name, job title and contact line">
+                  <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true" focusable="false"><rect x="0" y="1.6" width="12" height="1.7" rx=".85"/><rect x="2" y="5.15" width="8" height="1.7" rx=".85"/><rect x=".75" y="8.7" width="10.5" height="1.7" rx=".85"/></svg>
+                  Center
+                </button>
+              </div>
+            </div>
           </fieldset>
 
           <fieldset class="design-group">

@@ -3,26 +3,35 @@
 | | |
 | --- | --- |
 | **Project title** | Resume Builder — a browser-based resume generator with live A4 preview |
-| **Technologies** | HTML5, CSS3, JavaScript (ES6) |
-| **Type** | Front-end only; no backend, no database, no build tools |
+| **Technologies** | HTML5, CSS3, JavaScript (ES6), no runtime dependencies |
+| **Type** | Front-end only; no backend, no database, no build step at runtime |
 | **Author** | Sagar Chandpa |
 | **Date** | 28 November 2026 |
-| **Version** | 1.2 |
+| **Version** | 1.17a |
+| **Repository** | `github.com/sagarchandpa/resume-builder` |
+
+> **Scope of this revision.** This report was rewritten against the implementation
+> as it stands at v1.17a, not against earlier documentation. Every line count,
+> feature, state key and test figure below was read from the source or measured by
+> running the suite. Where something is planned rather than built, it is labelled.
 
 ---
 
 ## 1. Abstract
 
-Writing a good resume normally involves two unrelated jobs: writing the content,
-and then fighting a word processor to keep the formatting consistent. This
-project separates them. The user enters details into a structured form; the
-application renders a print-ready A4 resume from those details instantly, and
-the layout never breaks because the user cannot accidentally change it.
+Writing a good resume is normally two jobs: writing the content, then fighting a
+word processor to keep the formatting consistent. This project separates them. The
+user enters details into a structured form; the application renders a print-ready
+A4 resume instantly, and the layout cannot break because the user never edits the
+document directly.
 
-The result is a small, dependency-free web application — five source files and
-about 1,750 lines in total — that runs from a plain folder on disk, stores
-everything locally in the browser, and exports a clean one-page PDF using the
-browser's own print engine.
+What began as a one-page generator has grown into a small but complete document
+tool: five templates, four export formats, section ordering and visibility, rich
+text with lists, a design panel for typography, colour and spacing, and a
+full-screen preview. It remains a dependency-free static site — **10 JavaScript
+modules, about 4,250 lines of JS and 2,285 lines of CSS**, running from a plain
+folder on disk, storing everything locally, with no framework, server or build
+step in the shipped product.
 
 ---
 
@@ -30,46 +39,58 @@ browser's own print engine.
 
 1. Build a working resume generator using only HTML, CSS and JavaScript, so the
    whole codebase stays readable to a student or a single developer.
-2. Provide **instant visual feedback** — the resume must update as the user
-   types, not after a "generate" click. Crucially, that feedback must be
-   comfortable to look at: a full-white A4 sheet on a backlit screen is the
-   brightest object in the interface and causes glare, so the preview needs its
-   own appearance controls that do not compromise what gets exported.
-3. Guarantee **consistent output**: three professional templates, one accent
+2. Provide **instant visual feedback** — the resume updates as the user types, not
+   after a "generate" click. That feedback must also be comfortable to look at: a
+   white A4 sheet on a backlit screen is the brightest object in the interface, so
+   the preview needs its own appearance controls that do not compromise the export.
+3. Guarantee **consistent output**: multiple professional templates, one accent
    colour, identical structure everywhere.
-4. Produce a **real A4 PDF** without pulling in a PDF library.
+4. Produce a **real A4 PDF** without a PDF library.
 5. Persist work automatically so nothing is lost on an accidental refresh.
-6. Keep the data portable — an export/import path that does not depend on this
-   app surviving.
+6. Keep the data portable — an export/import path that does not depend on this app
+   surviving.
+7. *(added during the project)* Give the user direct control over **what appears**
+   (ordering, visibility) and **how it looks** (type, colour, spacing) without
+   letting either break the document's structure.
 
 ---
 
 ## 3. Scope
 
 ### Included
+
 - Personal details, professional summary, work experience, education, skills and
-  projects sections.
-- Unlimited entries in every repeatable section, add and remove at will.
-- Three templates (Classic, Modern, Compact) and a free choice of accent colour.
-- Light and dark themes for the interface, following the OS by default and
-  remembered once chosen.
-- Four paper presentations (White, Warm, Sepia, Night) to control screen glare
-  from the sheet, with a guarantee that none of them affects the export.
-- Live A4 preview at true proportions (794 × 1123 px at 96 dpi).
-- Print / Save-as-PDF with a dedicated print stylesheet.
+  projects sections, with unlimited entries in every repeatable section.
+- **Five templates** — Modern, Minimal, Classic, Creative, Compact — with a live
+  gallery picker.
+- **Design customization**: font stack (7 options), independent body and heading
+  sizes, line spacing, section spacing, content spacing, page margin, 7 predefined
+  palettes plus a custom accent colour, and a reset to defaults.
+- **Section ordering** by drag handle or arrow keys, and **section visibility**
+  (hide a section from the resume without deleting its content).
+- **Rich text** in the four multiline fields: bold, italic, underline, bulleted
+  lists and numbered lists, plus a per-entry switch to turn highlights into plain
+  paragraphs instead of bullets.
+- Light and dark interface themes; four paper presentations (White, Warm, Sepia,
+  Night) for screen glare control, with the guarantee that none affects the export.
+- Live A4 preview (794 × 1123 px at 96 dpi) with independent scrolling for the
+  form and the preview, plus a full-screen preview overlay.
+- **Four export formats** — PDF, Word (`.docx`), SVG and PNG — plus print/Save-as-PDF
+  with a dedicated print stylesheet.
 - Auto-save to `localStorage`, plus JSON export and import.
 - Responsive layout down to phone width.
 
-### Deliberately excluded (v1)
+### Deliberately excluded
+
 - User accounts, cloud storage, or sharing links.
-- Multiple resumes per user.
+- Multiple named resumes per browser.
 - Photo upload and sidebar layouts.
 - AI-generated bullet points.
-- Server-side PDF rendering with exact manual pagination.
+- Server-side PDF rendering or a vector-text PDF library.
 
-These are listed again in §10 as next steps. The exclusion is intentional: each
-one either requires a backend or would triple the code size, and none is needed
-to prove the core idea.
+Each requires a backend, or would multiply the code size without proving anything
+the current build does not already demonstrate. Those still worth doing appear in
+§10.
 
 ---
 
@@ -77,111 +98,187 @@ to prove the core idea.
 
 ### 4.1 Architecture
 
-The app is a single page with a one-way data flow:
+A single page with a one-way data flow:
 
 ```
-   ┌──────────────┐   data-path    ┌───────────────┐
-   │  Form panel  │ ─────────────► │  state object │
-   └──────────────┘   data-index-  └───────┬───────┘
-                       field              │
-                                          ├──► renderResume() ──► A4 preview
-                                          │
-                                          └──► localStorage (debounced 400 ms)
+   ┌──────────────┐  data-path /   ┌───────────────┐
+   │  Form panel  │  data-index-   │  state object │
+   │              │  field  ─────► │               │
+   └──────────────┘                └───────┬───────┘
+                                           │
+        ┌──────────────────────────────────┼──────────────────────────┐
+        │                                  │                          │
+        ▼                                  ▼                          ▼
+  renderResume() ──► #resume (A4)   localStorage              export modules
+        │           applyDesign()    (debounced save)      PDF / DOCX / SVG / PNG
+        │
+        └──► export-core.js measures a CLONE of #resume, so every vector
+             export is derived from what the user can see
 ```
 
-Three consequences follow from this shape, and they are the reason it was
-chosen:
+Four consequences follow, and they are why this shape was chosen:
 
 1. **No synchronisation bugs.** The preview is never edited directly; it is
    rebuilt from `state`. The form and the preview cannot disagree.
 2. **The state is portable.** `state` is plain JSON, so saving, exporting,
-   importing and (later) a PDF library all consume the same object.
-3. **Every input works the same way.** An input carrying `data-path` needs no
-   bespoke event handler — one delegated listener on the form handles all of
-   them, including fields added to the DOM later.
+   importing and the Word writer all consume the same object.
+3. **Every input works the same way.** A field carrying `data-path` (or
+   `data-index-field` inside a repeat card) needs no bespoke handler; one delegated
+   listener on the form covers all of them, including cards added later.
+4. **Presentation is separate from content.** Design tokens, section order and
+   section visibility are stored beside the text but never mixed into it, so
+   changing how a resume looks cannot corrupt what it says.
 
 ### 4.2 Rendering approach
 
-Rendering is plain string composition: each `render*()` function returns an HTML
-string, `renderResume()` concatenates the non-empty sections, and the result is
-assigned to `#resume.innerHTML`. For documents of this size this is faster to
-write and easier to read than a virtual DOM, and it keeps the project
-framework-free.
+Plain string composition: each `render*()` function returns an HTML string,
+`renderResume()` concatenates the non-empty sections in `state.sectionOrder`,
+skipping hidden ones, and assigns the result to `#resume.innerHTML`. For documents
+of this size this is faster to write and easier to audit than a virtual DOM, and it
+keeps the project framework-free.
 
-The trade-off — rebuilding the whole node tree on each keystroke — is not a
-problem here: the resume is a few hundred nodes, and re-rendering measured well
-under one frame on a laptop. Because of this, the preview does **not** preserve
-caret position or text selection inside the document itself; all editing happens
-on the left, in a form that is never re-rendered while typing.
+The trade-off — rebuilding the node tree on each keystroke — is acceptable here:
+the resume is a few hundred nodes and re-renders well under a frame. Editing always
+happens in the form on the left, which is never re-rendered while typing, so caret
+and selection are never disturbed.
 
 ### 4.3 Data model
 
 ```js
 {
-  template, accent,
+  template: 'classic',
+  accent: '#2563eb',
   personal: { fullName, jobTitle, email, phone, location, website, links },
-  summary,
-  experience: [{ role, company, location, start, end, summary }],
-  education:  [{ degree, school, location, start, end, details }],
-  skills:     [{ category, items }],
-  projects:   [{ name, tech, link, description }]
+  summary: 'Intro text with **bold** and _italic_ markers',   // rich
+  experience: [{
+    role, company, location, start, end,
+    summary: 'One line per highlight',                        // rich
+    bullets: true                                             // per-entry switch
+  }],
+  education: [{ degree, school, location, start, end, details }],
+  skills:    [{ category, items }],
+  projects:  [{ name, tech, link, description }],
+
+  sectionOrder:  ['summary', 'experience', 'education', 'skills', 'projects'],
+  sectionHidden: [],            // keys only — never content
+  design: {
+    font: 'template',
+    bodySize: 13.5,             // px, 11–17
+    headingSize: 11.5,          // px, 9–15
+    lineHeight: 1.55,           // 1.2–1.9
+    sectionGap: 18,             // px, 8–32
+    itemGap: 12,                // px, 4–24
+    margin: 54                  // px, 32–84
+  }
 }
 ```
 
-Two decisions worth recording:
+Decisions worth recording:
 
-- **Highlights are one string, not an array.** `experience[].summary` is a
-  textarea where each line becomes one bullet. Typing is natural, and the
-  renderer strips leading `-`/`•`/`*`. Storing an array would force the UI to
-  manage a growing list of sub-inputs for no benefit.
-- **`normalize()` always runs on load.** Loaded data is merged over a blank
-  resume, so a save made by an earlier version (missing `projects`, say) still
-  opens correctly. The storage key is versioned (`…:data:v1`) so a genuinely
-  incompatible change can be handled by bumping the key rather than guessing.
+- **Highlights are one string, not an array.** Each line becomes one bullet. Storing
+  an array would force the UI to manage a growing list of sub-inputs for no benefit,
+  and it is what makes the per-entry `bullets` switch a single boolean.
+- **Rich text is stored as markers, not HTML.** `**bold**`, `_italic_`,
+  `__underline__`, `- ` and `1. ` are parsed at render time. Every save written
+  before this feature is therefore already valid, and there is no HTML in storage to
+  sanitise or migrate. See `docs/RICH-TEXT.md`.
+- **`sectionHidden` holds keys, never content**, so hiding a section is structurally
+  incapable of losing data. An absent key means "nothing hidden", which is what an
+  older save means.
+- **The design block is presentation, not content**, and is applied as inline custom
+  properties on `#resume` so it reaches print and every export.
+- **`paperView` is deliberately not part of the exported JSON** — a resume file
+  describes content, never how someone's screen looks.
+- **`normalize()` always runs on load.** Loaded data is merged over a blank resume
+  and each block repaired, so a save from any earlier version still opens correctly.
 
-### 4.4 Print pipeline
+### 4.4 Export pipeline
 
-`Download PDF` calls `window.print()`. It works because of three rules:
+All four formats are produced in the browser with no dependency:
 
-1. The print stylesheet hides the entire UI — toolbar, form, preview chrome.
-2. `@page { size: A4; margin: 0 }` plus padding in `mm` on `.resume` gives
-   predictable margins in every browser.
-3. `print-color-adjust: exact` is required, or Chrome silently drops the accent
-   bar and coloured headings.
+| Format | Method | Text selectable? |
+| --- | --- | --- |
+| **PDF** | Each A4 page is rasterised from the SVG geometry at high resolution and embedded as a JPEG in a minimal PDF 1.4 file | No |
+| **Word** | A genuine OOXML package (ZIP + WordprocessingML) re-authored from `state`, with real headings, bold runs and list numbering | Yes |
+| **SVG** | Real `<text>` elements serialised from the measured geometry | Yes (vector) |
+| **PNG** | The same SVG rasterised at 192 dpi | No |
 
-No PDF library is involved. The browser's print engine already produces text
--selectable, correctly sized A4 output, which is exactly what a resume needs.
+`export-core.js` measures **one offscreen clone of `#resume`** and produces shared
+primitives. SVG, PNG and PDF all consume those primitives, so the three cannot
+disagree with each other or with the preview. Word is the one exception: it
+re-authors the document from `state` rather than copying the sheet, which is what
+makes its text editable — and is why it is the only exporter with its own code
+paths for lists and formatting.
+
+`Download PDF` in the header is a separate path: it calls `window.print()`, which
+the browser's print engine turns into a selectable-text A4 PDF. Three rules make it
+work: the print stylesheet hides the entire UI, `@page { size: A4; margin: 0 }`
+plus padding in `mm` gives predictable margins, and `print-color-adjust: exact` is
+required or Chrome silently drops the accent bar.
 
 ---
 
 ## 5. Implementation summary
 
-| File | Lines (approx.) | Role |
-| --- | --- | --- |
-| `index.html` | 225 | Shell, form cards, preview + paper controls, theme bootstrap |
-| `css/style.css` | 984 | Tokens, light + dark palettes, paper palette + views, layout, three templates, responsive, print |
-| `js/app.js` | 878 | State, renderers, events, persistence, theme, paper view |
-| `js/sample-data.js` | 91 | Sample resume data |
-| `tools/build-preview.js` | 38 | Optional single-file bundler |
-| `tools/serve.py` | 62 | Dev server (no-cache, correct MIME types) |
-| **Total** | **2,278** | |
+### 5.1 Project structure
 
-Notable implementation details:
+```
+resume-builder/
+├── index.html              486   shell, form cards, design panel, preview chrome
+├── css/style.css         2,285   tokens, themes, paper views, templates, print
+├── js/                   4,245   ten modules (below)
+├── tools/                  768   serve.py, build-preview.js, package-project.py
+├── tests/                2,319   Playwright specs + helpers (dev only)
+├── docs/                         thirteen documents + images/
+├── README.md, CHANGELOG.md, UPDATE-CHANGELOG.md, LICENSE, downloads.html
+└── playwright.config.js, package.json, .gitignore   (dev tooling only)
+```
 
-- **Delegated events.** Both add and remove use one listener each on `document`,
-  so cards created at runtime need no re-binding.
-- **Escaping.** Every user value passes through `esc()` before insertion. This is
-  not decoration: the app accepts imported JSON, and unescaped markup in a
-  company name would break the page.
-- **Debounced save.** Writing to `localStorage` on every keystroke causes
-  measurable jank on slower machines; a 400 ms debounce removes it while staying
-  invisible to the user.
-- **Scaling the preview.** The page is always laid out at true A4 width. Screen
-  scaling uses CSS `zoom`, not `transform: scale()`, because `zoom` shrinks the
-  element's real layout box — a transform would leave a full-width empty gap
-  below a visually smaller page. Print explicitly resets it.
-- **Print density.** Screen spacing is generous; the print block tightens
-  section rhythm slightly so a typical two-role resume lands on one page.
+### 5.2 JavaScript modules and responsibilities
+
+| Module | Lines | Responsibility |
+| --- | ---: | --- |
+| `app.js` | 1,934 | State, renderers, event handling, persistence, theme, paper view, section ordering and visibility, the design panel, and the rich-text toolbar |
+| `export-core.js` | 699 | Measures an offscreen clone of `#resume`; owns pagination and the shared geometry primitives |
+| `export-docx.js` | 724 | Builds the OOXML package: styles, numbering, document body, ZIP writer |
+| `export-pdf.js` | 248 | Minimal PDF 1.4 writer, one embedded raster per page |
+| `richtext.js` | 217 | Marker parser: escapes first, then emits a fixed tag set |
+| `export-ui.js` | 122 | Wires the four format buttons; progress, success and error feedback |
+| `export-png.js` | 122 | Rasterises each page at 192 dpi |
+| `export-file.js` | 69 | One place that turns bytes into a download, with filename rules |
+| `sample-data.js` | 72 | Sample resume data for "Load sample" — data only, no logic |
+| `export-svg.js` | 38 | Serialises the primitives into a standalone SVG |
+
+`app.js` is organised in numbered sections, in dependency order: constants → state
+→ helpers → persistence → rendering → `applyDesign()` → form rendering → event
+wiring (including section reordering, section visibility and the rich-text toolbar)
+→ paper view → theme.
+
+### 5.3 Notable implementation details
+
+- **Delegated events.** Add, remove, checkboxes and rich-field input each use one
+  listener on the form or `document`, so cards created at runtime need no rebinding.
+- **Escaping at the boundary.** Every user value passes through `esc()` before
+  insertion, and `richtext.js` escapes *before* matching markers. The app accepts
+  imported JSON, so unescaped markup in a company name would break the page.
+- **Debounced save.** `localStorage` writes are debounced (400 ms); writing on every
+  keystroke causes measurable jank on slower machines.
+- **Preview scaling** uses CSS `zoom`, not `transform: scale()`, because `zoom`
+  shrinks the element's real layout box — a transform leaves a full-width gap below
+  a visually smaller page. Print resets it.
+- **Independent scrolling.** Only the form panel and the paper wrap scroll; the page
+  itself is locked on desktop. This depends on `min-height: 0` on every nested flex
+  container and `flex: 0 0 auto` on the cards.
+- **Design tokens are written inline and only when non-default.** Inline custom
+  properties beat both the print block and `.sheet-export`; writing every token at
+  default would replace the deliberately tighter print rhythm. Leaving defaults
+  unset is why an untouched design reproduces earlier releases byte for byte.
+- **Section visibility removes sections rather than hiding them with CSS.** A section
+  left in place would keep its `margin-top` and leave a gap; omission also means the
+  exporters cannot pick it up.
+- **Rich text markers, not `contenteditable`.** Formatting is applied with
+  `setRangeText()`, which preserves native undo history and fires a native `input`
+  event, so the existing save/render pipeline runs unchanged.
 
 ---
 
@@ -189,85 +286,116 @@ Notable implementation details:
 
 ### 6.1 Method
 
-Automated checks were run in headless Chromium (Playwright) against the real
-files, plus a DOM-level unit pass in jsdom, plus manual review of rendered
-screenshots and generated PDFs.
+Automated checks run in headless Chromium via Playwright against the real files,
+served by `tools/serve.py`. Every export test drives the real button and inspects the
+file that actually landed on disk — nothing asserts merely that "a button exists".
+The DOCX package is unzipped with a small in-repo ZIP reader so its XML can be
+asserted directly.
 
-### 6.2 Results
+Configuration: `workers: 1`, `fullyParallel: false`, 60 s per test, Chromium at
+1440 × 900, `acceptDownloads: true`.
 
-| # | Test | Expected | Result |
-| --- | --- | --- | --- |
-| 1 | Blank start | Placeholder shown, no empty headings | Pass |
-| 2 | Type name | Preview updates on first keystroke | Pass |
-| 3 | Add experience entry | Card appears, cursor in first field | Pass |
-| 4 | Remove middle item | Correct item removed, others intact | Pass |
-| 5 | Summary > 400 chars | Counter turns red past limit | Pass |
-| 6 | Switch template | Layout changes, content preserved | Pass |
-| 7 | Change accent | Preview colour updates | Pass |
-| 8 | Reload page | Data restored from `localStorage` | Pass |
-| 9 | Reset | Blank state, placeholder returns | Pass |
-| 10 | Inject `<img onerror>` in a field | Rendered as literal text, no node created | Pass |
-| 11 | Print to PDF, all 3 templates | One A4 page each | Pass (1 / 1 / 1 pages) |
-| 12 | 420 px viewport | Preview scaled, form usable, no overflow | Pass |
-| 13 | Console errors during a full session | None | Pass |
-| 14 | Toggle dark mode | UI darkens, label reflects the action | Pass |
-| 15 | Paper colours in dark mode | White background, dark ink | Pass |
-| 16 | Resume accent in dark mode | `#2563eb` — unchanged by the theme | Pass |
-| 17 | Reload after choosing a theme | Choice persists, no white flash | Pass |
-| 18 | Print from dark mode | 1 white A4 page, corner pixel `(255,255,255)` | Pass |
-| 19 | OS dark, no saved choice | App starts dark | Pass |
-| 20 | OS dark, explicit light saved | App stays light | Pass |
-| 21 | `Ctrl/Cmd + Shift + D` | Toggles the theme | Pass |
-| 22 | 420 px viewport in dark mode | Toggle reachable, no horizontal overflow | Pass |
-| 23 | Switch between the four paper views | Colour changes, layout identical | Pass |
-| 24 | Paper luminance per view | 1.000 / 0.915 / 0.814 / 0.010 | Pass |
-| 25 | Body contrast, all views | ≥ 7:1 | Pass (12.7–16.4:1) |
-| 26 | Night-view accent legibility | Mixed toward white | Pass (~7:1) |
-| 27 | **Export from each of the four views** | **Pixel-identical PDFs** | Pass — one distinct hash |
-| 28 | Paper view survives reload | Restored | Pass |
-| 29 | `paperView` absent from exported JSON | No such key | Pass |
-| 30 | Dark OS, first visit | Night paper auto-selected | Pass |
+### 6.2 Structure and current result
 
-The print test was verified at the file level, not just by eye: each template was
-rendered to PDF and the page count and text coverage inspected (1,760–1,793
-characters on a single page). The first run produced **two** pages — the projects
-section spilled over — which led directly to the reduced print padding and
-tighter print rhythm described in §5.
+**94 tests across 2 files and 21 groups** — verified by running `npx playwright test`
+during this revision: **94 passed** on Chromium.
 
-### 6.3 Known issues
+| File | Group | Tests |
+| --- | --- | ---: |
+| `regression.spec.js` | editor | 15 |
+| | bullet switch | 6 |
+| | rich text formatting | 9 |
+| | section visibility | 9 |
+| | design customization | 6 |
+| | preview overlay | 4 |
+| | scrolling | 6 |
+| | print path | 2 |
+| **subtotal** | | **57** |
+| `export.spec.js` | export controls | 2 |
+| | SVG export | 3 |
+| | PNG export | 2 |
+| | PDF export | 3 |
+| | DOCX export | 3 |
+| | multi-page handling | 2 |
+| | bullet switch in exports | 2 |
+| | rich text in exports | 6 |
+| | section visibility in exports | 5 |
+| | design customization in exports | 3 |
+| | section ordering in exports | 1 |
+| | empty and invalid data | 3 |
+| | error handling | 2 |
+| **subtotal** | | **37** |
+| **total** | | **94** |
 
-- Dark mode and the paper view are UI preferences only and are intentionally
-  absent from the exported JSON, so a resume shared between users is identical
-  regardless of the sender's theme or sheet presentation.
-- Paper views reduce glare but do not dim the display; screen brightness remains
-  the operating system's job.
-- `color-mix()`, used to lighten the accent on the night paper, requires a
-  2023-or-later browser. Older engines fall back to the raw accent, which is
-  legible but lower contrast.
-- A very long resume (four or more roles with many bullets) will still need two
-  pages. `break-inside: avoid` keeps entries from splitting, but the browser
-  decides the break point, so a page can end with visible white space.
-- `localStorage` is per browser and per origin. Opening the file directly
-  (`file://`) versus through a local server gives two separate saves; the JSON
-  export is the way to move between them.
+What the tests actually establish, beyond "the UI responds":
+
+- **Byte-identity for defaults.** With no markers, no hidden sections and the default
+  design, SVG, PNG and every DOCX part match pinned hashes recorded before those
+  features existed. Each new feature carries this guard, so regression in the default
+  output would fail the suite.
+- **Exports are inspected at the file level.** PDF page counts are parsed from the
+  file; PNG dimensions are read from the IHDR; DOCX assertions read
+  `word/document.xml` and `word/numbering.xml`.
+- **Safety is asserted on the DOM, not a string.** `<script>` and `<img onerror>`
+  typed into a field must not execute and must not produce a node.
+- **Layout claims are measured.** Section gaps, card heights and text left edges are
+  read from real bounding boxes — several genuine bugs were found this way (see §6.4).
+
+### 6.3 Print and PDF verification
+
+`Download PDF` was verified by generating a PDF and counting pages, not by eye. The
+first run produced **two** pages because the projects section spilled over; that led
+directly to the tighter print padding and rhythm now in place. The current suite
+asserts a single A4 page for typical content and correct multi-page behaviour for
+long resumes.
+
+### 6.4 Defects found by the tests during development
+
+Recorded because they are evidence the suite has teeth, and because each is the kind
+of fault that reading the code would not have shown:
+
+- **A `grid-area` on the wrong element.** The visibility toggle's two glyphs stacked
+  as separate rows, pushing a collapsed card 8 px past its own height. Caught by an
+  existing panel-geometry test.
+- **Word emitted bullet dots when the sheet showed plain text.** The bullet style was
+  applied to every block rather than by block type — only visible by unzipping the
+  `.docx`.
+- **Word received markup as literal text.** The first rich-text Word path re-scanned
+  for asterisks after the parser had already converted them to tags.
+- **A conditional numbering definition.** An always-present decimal list definition
+  changed `word/numbering.xml` for resumes that had no numbered list, breaking byte
+  identity.
+
+### 6.5 Known gaps in testing
+
+- **Chromium only.** Firefox and WebKit are not installed, so no claim is made about
+  them.
+- **No screen-reader testing.** The controls expose `aria-pressed`, `aria-label` and
+  a state-changing label, but no assistive-technology pass was performed.
+- **Touch devices are untested.** Drag-to-reorder has an equivalent keyboard path,
+  which is the documented fallback.
+- **Generated files are not opened in Microsoft Word or Acrobat.** Assertions are at
+  the XML and file-structure level.
 
 ---
 
 ## 7. Results
 
-All six objectives were met:
+Every objective in §2 is met:
 
-- The application runs from a folder with no install, no build step and no
-  network access.
-- The preview updates live and the three templates are visually distinct while
-  sharing one data model.
-- `Download PDF` produces a genuine one-page A4 document with selectable text
-  and preserved accent colour.
-- Refreshing, closing the tab, or even resetting the app loses nothing that was
-  exported.
+- The application runs from a folder with no install, no build step and no network
+  access.
+- The preview updates live; five templates are visually distinct while sharing one
+  data model.
+- Four export formats and print-to-PDF all produce valid files, and the three vector
+  formats derive from the same measurement so they cannot drift apart.
+- Refreshing, closing the tab or resetting loses nothing that was exported.
+- Ordering, visibility and design customization all update the preview immediately,
+  survive a reload, and are honoured by every export.
 
-The finished codebase is about 2,280 lines across six files, two-fifths of which
-is CSS — small enough to read end to end in one sitting, which was an explicit objective.
+The shipped code is **7,016 lines** — 4,245 JS, 2,285 CSS, 486 HTML — across ten
+modules, plus a dev-only test suite of 2,319 lines and 768 lines of tooling. It remains readable end to end, which was
+an explicit objective.
 
 ---
 
@@ -276,17 +404,18 @@ is CSS — small enough to read end to end in one sitting, which was an explicit
 | Decision | Alternative rejected | Why |
 | --- | --- | --- |
 | Vanilla JS, string rendering | React / Vue | Zero tooling; the whole app is auditable. String composition is fine at this scale. |
-| `localStorage` | IndexedDB, backend | Simplest storage that survives a refresh; no schema or server to maintain. |
-| Browser print for PDF | jsPDF / html2pdf | No dependency, real text, correct A4. Libraries win only when exact manual pagination is required. |
-| `data-path` attributes | A handler per input | Adding a field is markup-only, and one listener covers every field. |
-| `zoom` for screen scaling | `transform: scale()` | Avoids the phantom gap a transform leaves behind. |
+| `localStorage` | IndexedDB, backend | Simplest storage that survives a refresh; accounts would need a server and a reason. |
+| Browser print for the header PDF | jsPDF / html2pdf | No dependency and real, selectable text. The raster PDF exists only for a one-click file download. |
+| One measurement, four formats | A renderer per format | SVG, PNG and PDF cannot disagree because they share primitives; Word is separate only because editable text requires it. |
+| Markers in a textarea for rich text | `contenteditable` WYSIWYG | Storing HTML would mean migrating every save, sanitising every paste and re-implementing selection. Markers keep the stored value a plain string. |
+| Removing hidden sections | `display: none` | A section left in place keeps its margin and leaves a visible hole. |
+| Keys in `sectionHidden` | A `visible` flag on each section | A flag would mean writing to the content array — the one thing visibility must never touch. |
+| Design tokens written only when non-default | Writing all tokens inline | Preserves the deliberately tighter print/export rhythm, and keeps default output byte-identical. |
+| `--sheet-scale` unitless multiplier | Converting sizes to `em` | `em` compounds through nesting; a unitless scale cannot, and it is exactly 1 at the default. |
+| Inline theme script in `<head>` | Applying the theme in `app.js` | Only a pre-stylesheet script sets the attribute early enough to avoid a white flash. |
+| Separate `--resume-accent` | One shared `--accent` | The resume's colour is content; the UI accent is chrome. Sharing one variable let a theme change alter the user's chosen colour. |
+| Paper views affect the screen only | Letting the view reach the export | Tinting the artefact would make the resume indistinguishable from a design choice. |
 | Versioned storage key | Migrating old saves | Cheaper; a format change is a one-line bump. |
-| `data-theme` attribute + tokens | A parallel dark stylesheet | Because every colour is already a custom property, dark mode is one block of ~30 variable overrides instead of a duplicate stylesheet with a `dark:` rule per component. |
-| Paper stays white in dark mode | Inverting the whole preview | The paper represents the printed sheet; inverting it would make the on-screen preview disagree with the exported PDF. The UI darkens, the document does not. |
-| Separate `--resume-accent` | One shared `--accent` | The resume's colour is content; the UI's accent is chrome. Sharing one variable let a theme change alter the user's chosen resume colour. |
-| Inline theme script in `<head>` | Applying the theme in `app.js` | Only an inline, pre-stylesheet script can set the attribute early enough to avoid a white flash. |
-| Paper views (screen) vs fixed white export | Letting the view reach the PDF, or tinting the document itself | Tinting the artefact would make the resume indistinguishable from a design choice. View state and document state are separated so the user can dim the sheet without lying to themselves about the output. |
-| `--paper*` token palette for the sheet | Per-view component overrides | A view becomes ~12 lines of variables, cannot break layout, and can be reset wholesale in one print rule. |
 
 ---
 
@@ -294,47 +423,69 @@ is CSS — small enough to read end to end in one sitting, which was an explicit
 
 - Structuring a UI around **one state object** removes an entire class of
   synchronisation bugs, and makes export, import and persistence nearly free.
+- **Presentation belongs beside content, not inside it.** Storing order, visibility
+  and design as separate blocks is what let six features ship without touching the
+  saved text or breaking earlier saves.
+- **Measure, do not eyeball.** Every defect in §6.4 was found by reading a real
+  bounding box or unzipping a real file. Several "bugs" also turned out not to exist
+  once measured — a numbered list that *looked* misaligned was pixel-aligned.
+- Print CSS is its own discipline: `@page`, `print-color-adjust` and `break-inside`
+  behave nothing like screen CSS, and the only reliable test is to generate a PDF and
+  count pages.
+- **Byte-identity is a maintenance tool, not just a test.** Pinning the default export
+  hashes turned "looks fine" into a checkable claim, and repeatedly caught changes
+  that would otherwise have altered output nobody asked to change.
 - Delegated event handling pays for itself the moment content is generated
   dynamically.
-- Print CSS is its own discipline: `@page`, `print-color-adjust` and
-  `break-inside` behave differently from screen CSS, and the only reliable test
-  is to generate a PDF and count pages.
-- Escaping at the boundary is cheaper than auditing every render path — the
-  XSS test in §6.2 passes because `esc()` sits in one place.
-- Small performance choices (debounced writes, no per-keystroke DOM churn in the
-  form) matter even in a tiny app.
+- Escaping at the boundary is cheaper than auditing every render path.
 
 ---
 
 ## 10. Future work
 
-1. A third theme (pure-black OLED), which only requires a new token block and a
-   three-way cycle in `toggleTheme()`. The same pattern applies to adding a
-   fifth paper view.
-2. A companion **dark paper template** — a genuine two-column dark resume
-   design, for the niche case where a dark document is wanted in the artefact
-   itself rather than only on screen.
-3. **Drag-and-drop reordering** of experience, education and projects.
-4. **Tag-style skills input** so skills can be reordered individually.
-5. **Exact pagination** via a PDF library, for resumes that legitimately need
-   two pages with controlled breaks.
-6. **Photo and sidebar templates**, plus a two-column layout family.
-7. **Share by URL** — encode the state into the fragment; a small resume fits
-   comfortably.
-8. **Multiple saved resumes** with names, using IndexedDB.
-9. **Accessibility pass** — `aria-expanded` on the collapsible cards, a
-   screen-reader audit, and keyboard-visible focus on every generated control.
+**Architectural improvements worth making**
+
+1. **Split `app.js` (1,934 lines).** It has grown three times its original size and
+   now owns six distinct concerns. Extracting the design panel, section visibility
+   and the rich-text toolbar into their own modules would match the exporter layout
+   and make each independently testable.
+2. **A shared PDF text layer.** The PDF is currently raster because that guarantees
+   glyph fidelity with no font embedding. Embedding a subset and emitting a real text
+   layer would make the one-click PDF selectable and machine-readable.
+3. **Formal schema versioning.** `normalize()` repairs by tolerance rather than
+   declaring a version; an explicit `schemaVersion` field with readers per version
+   would make future migrations unambiguous.
+4. **Test width.** Firefox and WebKit projects in the Playwright config, plus an
+   automated accessibility pass (axe) and a screen-reader smoke test.
+
+**Features deliberately deferred**
+
+5. A third interface theme (pure-black OLED) — a new token block and a three-way
+   cycle.
+6. **Multiple named resumes** per browser, using IndexedDB.
+7. **Share by URL** — encode state into the fragment.
+8. **Photo and sidebar templates**, and a two-column layout family.
+9. **Exact pagination controls** — manual page breaks, rather than the browser's
+   automatic choice.
+10. **Tag-style skills input** so individual skills can be reordered.
+11. **Per-entry visibility** (hide one job without hiding the whole section), and a
+    resume-wide "no bullets" master switch.
 
 ---
 
 ## 11. Conclusion
 
-The project set out to show that a genuinely useful document tool does not need
-a framework, a server or a dependency tree. It needs a clear data model, a
-rendering function that trusts that model, and a stylesheet that understands
-paper. The Resume Builder meets every objective set in §2 in under 2,300
-lines of HTML, CSS and JavaScript, and its structure leaves room for each of the
-extensions in §10 without a rewrite.
+The project set out to show that a genuinely useful document tool does not need a
+framework, a server or a dependency tree. It needs a clear data model, a rendering
+function that trusts that model, and a stylesheet that understands paper.
+
+At v1.17a that claim has been tested more broadly than originally planned. Six
+features were added on top of the original design — templates, ordering, visibility,
+design customization, rich text and export formats — without changing the shape of
+the state object, without a single runtime dependency, and without breaking a save
+from any earlier version. The suite grew from 30 checks to 94, and the recurring
+technique that kept it honest was measurement: pinned output hashes, real bounding
+boxes and unzipped Word XML, rather than assertions that a control merely exists.
 
 ---
 
@@ -344,11 +495,17 @@ extensions in §10 without a rewrite.
 # Simplest: open index.html in a browser.
 
 # Recommended while developing (matches how a deployed site behaves):
-python3 tools/serve.py            # → http://localhost:8000
+python3 tools/serve.py            # → http://127.0.0.1:8000
 npx serve .                       # any static server also works
 
 # Optional single-file build:
 node tools/build-preview.js       # → dist/resume-builder.html
+
+# Automated tests (development only — the app itself has no dependencies):
+npm install
+npx playwright install chromium
+npx playwright install-deps chromium
+npm test
 ```
 
 ## Appendix B — Files submitted
@@ -357,14 +514,61 @@ node tools/build-preview.js       # → dist/resume-builder.html
 resume-builder/
 ├── index.html
 ├── css/style.css
-├── js/app.js
-├── js/sample-data.js
-├── tools/serve.py
-├── tools/build-preview.js
-├── docs/                       (documentation + images/, light and dark)
-├── README.md
-├── DOCUMENTATION.md
-├── DARK-MODE.md                dark mode implementation notes
-├── PAPER-VIEWS.md              paper glare control and export guarantee
-└── PROJECT_REPORT.md           (this document)
+├── js/
+│   ├── app.js                 state, rendering, events, persistence, panels
+│   ├── richtext.js            marker parser and inline formatting
+│   ├── sample-data.js
+│   ├── export-core.js         measurement, pagination, shared primitives
+│   ├── export-svg.js
+│   ├── export-png.js
+│   ├── export-pdf.js
+│   ├── export-docx.js
+│   ├── export-file.js
+│   └── export-ui.js
+├── tools/
+│   ├── serve.py               dev server (no-cache, correct MIME types)
+│   ├── build-preview.js       optional single-file bundler
+│   └── package-project.py     Full Project ZIP builder
+├── tests/
+│   ├── regression.spec.js     57 tests
+│   ├── export.spec.js         37 tests
+│   └── helpers.js
+├── docs/
+│   ├── README.md              index of the documentation set
+│   ├── DOCUMENTATION.md       data model, function reference, export pipeline
+│   ├── DESIGN-CUSTOMIZATION.md
+│   ├── SECTION-ORDERING.md
+│   ├── SECTION-VISIBILITY.md
+│   ├── RICH-TEXT.md
+│   ├── SCROLLING.md
+│   ├── PREVIEW.md
+│   ├── DARK-MODE.md
+│   ├── PAPER-VIEWS.md
+│   ├── EXPORTS.md
+│   ├── PACKAGING.md
+│   ├── PROJECT_REPORT.md      (this document)
+│   └── images/                19 screenshots used by these documents
+├── README.md                  front door
+├── CHANGELOG.md               release history
+├── UPDATE-CHANGELOG.md        generated per release ZIP
+├── LICENSE                    MIT
+└── downloads.html             download page for packaged releases
 ```
+
+## Appendix C — Document map
+
+| Document | Read it for |
+| --- | --- |
+| [`README.md`](../README.md) | what the app is, how to run it, screenshots |
+| [`DOCUMENTATION.md`](DOCUMENTATION.md) | data model, function reference, export pipeline, extension guide |
+| [`DESIGN-CUSTOMIZATION.md`](DESIGN-CUSTOMIZATION.md) | the design panel, sheet tokens, template ratios, Word mapping |
+| [`SECTION-ORDERING.md`](SECTION-ORDERING.md) | `sectionOrder`, drag and keyboard reordering |
+| [`SECTION-VISIBILITY.md`](SECTION-VISIBILITY.md) | `sectionHidden`, the eye toggles, removal vs hiding |
+| [`RICH-TEXT.md`](RICH-TEXT.md) | markers, the parser, the safety property, bullet switches |
+| [`SCROLLING.md`](SCROLLING.md) | the viewport shell, scroll boundaries, scrollbar styling |
+| [`PREVIEW.md`](PREVIEW.md) | the full-screen preview overlay |
+| [`DARK-MODE.md`](DARK-MODE.md) | the interface theme |
+| [`PAPER-VIEWS.md`](PAPER-VIEWS.md) | paper views and the export guarantee |
+| [`EXPORTS.md`](EXPORTS.md) | the four export formats and their limits |
+| [`PACKAGING.md`](PACKAGING.md) | the Full Project ZIP contract |
+| [`CHANGELOG.md`](../CHANGELOG.md) | release history |

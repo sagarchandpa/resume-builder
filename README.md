@@ -43,8 +43,9 @@ Below 1020px the settings and actions wrap onto their own rows, and below 560px
 - **Bold, italic, underline and lists** — a compact toolbar follows the field you
   are editing and writes Markdown-style markers, so **bold**, _italic_,
   __underline__, bullets and numbered lists all appear in the preview and in every
-  export while the stored resume stays plain text. Details in
-  [`docs/RICH-TEXT.md`](docs/RICH-TEXT.md).
+  export while the stored resume stays plain text. Each job entry also carries a
+  **Show highlights as bullet points** switch, so one role can list points and
+  another can read as prose. Details in [`docs/RICH-TEXT.md`](docs/RICH-TEXT.md).
 - **Hide any section** — the eye in a section header takes that section off the
   resume without touching its content. The card stays in the editor, dimmed but
   fully editable, and one click brings it back to its original position. Hidden
@@ -412,3 +413,20 @@ is provided as is, without warranty of any kind.
 - Optional photo and two-column sidebar layout.
 - Share-by-link using URL-encoded data (no server needed for small resumes).
 - Server-side storage and accounts — a separate project, not part of this build.
+
+
+---
+
+## Support This Project
+
+If you find Resume Builder useful, consider supporting its continued development.
+
+Your support helps me dedicate more time to improving this project and building new features.
+
+<p align="center">
+  <a href="https://buymeacoffee.com/sagarchandpa">
+    <img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD57?style=for-the-badge&amp;logo=buy-me-a-coffee&amp;logoColor=black" alt="Buy Me a Coffee" />
+  </a>
+</p>
+
+Every bit of support is appreciated. Thank you for being here!

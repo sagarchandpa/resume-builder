@@ -26,6 +26,11 @@
      appearance; the others are preview treatments and are stripped on export. */
   const PAPER_VIEWS = ['white', 'warm', 'sepia', 'night'];
 
+  /* Known templates, in gallery order. Anything else in a loaded file (a
+     hand-edit, or a file written by a future version) falls back to the blank
+     resume's default rather than producing an unstyled sheet. */
+  const TEMPLATES = ['modern', 'minimal', 'classic', 'creative', 'compact', 'sidebar'];
+
   const els = {
     form: document.querySelector('.form-panel'),
     resume: document.getElementById('resume'),
@@ -53,6 +58,15 @@
     designHeaderAlign: Array.prototype.slice.call(
       document.querySelectorAll('[data-header-align]')
     ),
+    /* Header-photo switch: two buttons, like header alignment. */
+    designAvatar: Array.prototype.slice.call(
+      document.querySelectorAll('[data-avatar]')
+    ),
+    /* Photo controls in the Personal details card. */
+    photoPick: document.getElementById('photo-pick'),
+    photoFile: document.getElementById('photo-file'),
+    photoPreview: document.getElementById('photo-preview'),
+    photoClear: document.getElementById('photo-clear'),
     accentInput: document.getElementById('accent-input'),
     saveStatus: document.getElementById('save-status'),
     saveDot: document.getElementById('save-dot'),
@@ -75,6 +89,12 @@
 
   const LIMITS = { summary: 400 };
 
+  /* Upper bound for state.photo as a data URL (~900 KB of binary). The upload
+     path re-encodes to 512 px WebP — the shipped sample is ~27K characters —
+     so this cap is only reached by a hand-edited save or a hostile import, and
+     exists so neither can blow the localStorage quota. */
+  const MAX_PHOTO_CHARS = 1200000;
+
   /* ----------------------------------------------------------------------
      1. State
      ---------------------------------------------------------------------- */
@@ -83,6 +103,14 @@
      the header and is deliberately not part of the reorderable list: it renders
      as the name/contact block, not as a body section. */
   const DEFAULT_SECTION_ORDER = ['summary', 'experience', 'education', 'skills', 'projects'];
+
+  /* The sidebar template's fixed column split: identity (the header with the
+     photo) plus the quieter lists live in the rail, the narrative sections in
+     the main column. The user's section order still decides order WITHIN each
+     column, and hidden sections are omitted from either — both are applied by
+     renderResume(), so this list only says which column a section belongs to. */
+  const SIDEBAR_RAIL_SECTIONS = ['skills', 'education'];
+  const SIDEBAR_MAIN_SECTIONS = ['summary', 'experience', 'projects'];
 
   /* ------------------------------------------------------------------------
      Design customization
@@ -139,7 +167,12 @@
        explicit 'left' — templates that are already left need no override, and
        adding one would force Classic away from its own design the moment the
        value is normalised. */
-    headerAlign: 'template'
+    headerAlign: 'template',
+    /* Show the photo as a small avatar in the header of the five full-width
+       templates. Off by default so a resume that has never touched a photo
+       renders exactly as it did before photos existed; the sidebar template
+       shows the photo in its rail regardless of this switch. */
+    showAvatar: false
   };
 
   /* The two values the header control can write. 'template' is the default and
@@ -177,6 +210,9 @@
        so a save written before this setting existed loads unchanged. */
     out.headerAlign = HEADER_ALIGNS.indexOf(source.headerAlign) === -1
       ? DESIGN_DEFAULTS.headerAlign : source.headerAlign;
+    /* Strict: only the literal boolean true turns the avatar on, so a junk
+       value in a hand-edited file can never switch a photo into view. */
+    out.showAvatar = source.showAvatar === true;
     return out;
   }
 
@@ -189,6 +225,12 @@
         fullName: '', jobTitle: '', email: '', phone: '',
         location: '', website: '', links: ''
       },
+
+      /* Profile photo as a downscaled data URL (PNG/JPEG/WebP, re-encoded to
+         512 px WebP on upload so a cut-out background keeps its alpha).
+         Content like the name — it saves, exports to JSON and imports; the
+         upload never leaves the device. */
+      photo: '',
       // Screen-only presentation, deliberately NOT part of the exported JSON:
       // a resume file should describe content, never how someone's screen looks.
       paperView: 'white',
@@ -216,6 +258,12 @@
     const base = blankResume();
     const merged = Object.assign({}, base, data || {});
     merged.personal = Object.assign({}, base.personal, data && data.personal);
+
+    /* The template must be one this build knows. A blank resume's default is
+       'classic'; the sample and every save ever written carry a real value, so
+       this only ever fires on a hand-edited or future-version file. */
+    merged.template = TEMPLATES.indexOf(merged.template) === -1
+      ? base.template : merged.template;
     ['experience', 'education', 'skills', 'projects'].forEach(function (key) {
       if (!Array.isArray(merged[key])) merged[key] = [];
     });
@@ -239,7 +287,20 @@
        earlier version still loads with a sane design. */
     merged.design = normalizeDesign(merged.design);
 
+    /* The photo must be a recognisable image data URL within the size cap;
+       anything else (a file path, a remote URL, a giant blob) is dropped, so a
+       hand-edited value can never smuggle markup or blow the quota. */
+    merged.photo = sanitizePhoto(merged.photo);
+
     return merged;
+  }
+
+  /** Keep a photo only if it is a small, local image data URL. */
+  function sanitizePhoto(value) {
+    if (typeof value !== 'string') return '';
+    if (!/^data:image\/(?:png|jpe?g|webp|gif);base64,/.test(value)) return '';
+    if (value.length > MAX_PHOTO_CHARS) return '';
+    return value;
   }
 
   /** Keep only known sections, de-duplicated, then fill in any that are missing. */
@@ -696,12 +757,49 @@
       .map(function (key) { return parts[key] || ''; })
       .join('');
 
-    els.resume.innerHTML =
-      '<header class="res-header">' +
+    /* Photo. The sidebar template always shows it in its rail; the other
+       templates show a small header avatar only when the Design panel's
+       Header photo switch is on, so an untouched resume's markup — and every
+       export of it — stays exactly as it was before photos existed. */
+    const photo = typeof state.photo === 'string' && state.photo ? state.photo : '';
+    const headerHtml = function (withAvatar) {
+      return '<header class="res-header' + (withAvatar ? ' has-avatar' : '') + '">' +
+        (withAvatar
+          ? '<img class="res-avatar" src="' + esc(photo) + '" alt="Profile photo">'
+          : '') +
         '<h1 class="res-name">' + esc(clean(p.fullName) || 'Your Name') + '</h1>' +
         (clean(p.jobTitle) ? '<p class="res-role">' + esc(clean(p.jobTitle)) + '</p>' : '') +
         renderContact(p) +
-      '</header>' +
+      '</header>';
+    };
+
+    if ((state.template || 'classic') === 'sidebar') {
+      /* Two columns, fixed split (SIDEBAR_RAIL_SECTIONS / SIDEBAR_MAIN_
+         SECTIONS). The user's section order is applied inside each column by
+         the same filter the flat templates use, and hidden sections never
+         reach either column. The rail always has the header, so it can never
+         collapse to an empty grid track. */
+      const inColumns = function (keys) {
+        return (state.sectionOrder || DEFAULT_SECTION_ORDER)
+          .filter(function (key) { return keys.indexOf(key) !== -1 && !isHidden(key); })
+          .map(function (key) { return parts[key] || ''; })
+          .join('');
+      };
+      els.resume.innerHTML =
+        '<div class="res-layout">' +
+          '<div class="res-rail">' +
+            headerHtml(!!photo) +
+            inColumns(SIDEBAR_RAIL_SECTIONS) +
+          '</div>' +
+          '<div class="res-main-col">' +
+            inColumns(SIDEBAR_MAIN_SECTIONS) +
+          '</div>' +
+        '</div>';
+      return;
+    }
+
+    els.resume.innerHTML =
+      headerHtml(!!photo && normalizeDesign(state.design).showAvatar) +
       orderedBody;
   }
 
@@ -871,6 +969,24 @@
      6. Form: fill the plain fields from state
      ---------------------------------------------------------------------- */
 
+  /* The photo controls mirror state.photo: thumbnail when there is one, a
+     Remove button only when there is one, and the pick button relabels. */
+  function syncPhotoUi() {
+    const has = typeof state.photo === 'string' && !!state.photo;
+    if (els.photoPreview) {
+      if (has) {
+        els.photoPreview.src = state.photo;
+        els.photoPreview.hidden = false;
+      } else {
+        els.photoPreview.removeAttribute('src');
+        els.photoPreview.hidden = true;
+      }
+    }
+    if (els.photoClear) els.photoClear.hidden = !has;
+    if (els.photoPick) els.photoPick.textContent = has ? 'Change photo' : 'Add photo';
+    if (window.ResumeDesign) window.ResumeDesign.sync();
+  }
+
   function syncFormFromState() {
     // Every element with data-path shows the matching state value.
     document.querySelectorAll('[data-path]').forEach(function (input) {
@@ -884,6 +1000,7 @@
     syncVisibilityToDom();
     if (window.ResumeDesign) window.ResumeDesign.sync();
     els.accentInput.value = state.accent || '#2563eb';
+    syncPhotoUi();
 
     updateCounters();
     renderAllSections();
@@ -1452,6 +1569,63 @@
     save();
   });
 
+  // --- photo (a data URL on state.photo; downscaled so it fits localStorage) ---
+  if (els.photoPick && els.photoFile && els.photoClear) {
+    els.photoPick.addEventListener('click', function () {
+      els.photoFile.click();
+    });
+
+    els.photoClear.addEventListener('click', function () {
+      state.photo = '';
+      syncPhotoUi();
+      renderResume();
+      save();
+      flash('Photo removed');
+    });
+
+    els.photoFile.addEventListener('change', function () {
+      const file = els.photoFile.files && els.photoFile.files[0];
+      if (!file) return;
+      els.photoFile.value = '';
+      if (['image/png', 'image/jpeg', 'image/webp'].indexOf(file.type) === -1) {
+        alert('Please choose a PNG, JPEG or WebP image.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function () {
+        const img = new Image();
+        img.onload = function () {
+          /* Downscale to 512 px on the long side, then re-encode as WebP so a
+             cut-out background keeps its alpha while the payload stays small
+             enough for localStorage. PNG is the fallback if the browser ever
+             refuses to encode WebP. */
+          const max = 512;
+          const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+          const w = Math.max(1, Math.round(img.naturalWidth * scale));
+          const h = Math.max(1, Math.round(img.naturalHeight * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          let url = canvas.toDataURL('image/webp', 0.85);
+          if (url.indexOf('data:image/webp') !== 0) url = canvas.toDataURL('image/png');
+          if (url.length > MAX_PHOTO_CHARS) {
+            alert('That image is too large even after resizing.');
+            return;
+          }
+          state.photo = url;
+          syncPhotoUi();
+          renderResume();
+          save();
+          flash('Photo added');
+        };
+        img.src = String(reader.result);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   els.btnPrint.addEventListener('click', function () {
     window.print();
   });
@@ -1820,6 +1994,7 @@
       if (accentOut) accentOut.textContent = String(state.accent || '#2563eb').toLowerCase();
 
       syncHeaderAlign();
+      syncAvatar();
       syncPalette();
     }
 
@@ -1829,6 +2004,19 @@
       els.designHeaderAlign.forEach(function (btn) {
         btn.setAttribute('aria-pressed',
           btn.dataset.headerAlign === current ? 'true' : 'false');
+      });
+    }
+
+    /** Mark the header-photo switch, and disable it while there is no photo
+        to show — an enabled switch with nothing behind it is a dead control. */
+    function syncAvatar() {
+      const hasPhoto = typeof state.photo === 'string' && !!state.photo;
+      const current = normalizeDesign(state.design).showAvatar ? 'on' : 'off';
+      els.designAvatar.forEach(function (btn) {
+        btn.setAttribute('aria-pressed',
+          btn.dataset.avatar === current ? 'true' : 'false');
+        btn.disabled = !hasPhoto;
+        if (!hasPhoto) btn.title = 'Add a photo in Personal details first';
       });
     }
 
@@ -1860,6 +2048,16 @@
       btn.addEventListener('click', function () {
         state.design.headerAlign = btn.dataset.headerAlign;
         syncHeaderAlign();
+        commit();
+      });
+    });
+
+    /* Header photo on/off for the full-width templates. The sidebar template
+       ignores this switch — its rail always shows the photo. */
+    els.designAvatar.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.design.showAvatar = btn.dataset.avatar === 'on';
+        syncAvatar();
         commit();
       });
     });

@@ -338,6 +338,28 @@
   function walk(el, originLeft, originTop, out, parentSpec) {
     if (isHidden(el)) return;
 
+    /* An <img> (the profile photo) has no children to recurse into and no
+       text to emit — without this branch it would silently vanish from every
+       export. Measure its box like a block, carry the source through as an
+       image primitive, and take the border-radius along so the SVG can clip
+       it back into the circle the preview shows. */
+    if (el.tagName === 'IMG') {
+      var imgRect = el.getBoundingClientRect();
+      var imgX = imgRect.left - originLeft;
+      var imgY = imgRect.top - originTop;
+      out.push({ type: 'block', x: imgX, y: imgY, w: imgRect.width, h: imgRect.height });
+      var imgHref = el.getAttribute('src') || '';
+      if (imgHref) {
+        out.push({
+          type: 'image',
+          x: imgX, y: imgY, w: imgRect.width, h: imgRect.height,
+          href: imgHref,
+          radius: num(global.getComputedStyle(el).borderTopLeftRadius)
+        });
+      }
+      return;
+    }
+
     var cs = global.getComputedStyle(el);
     var rect = el.getBoundingClientRect();
     var display = cs.display;
@@ -577,6 +599,7 @@
               if (p.type === 'rect') h = p.h;
               else if (p.type === 'line') h = 1;
               else if (p.type === 'text') h = p.spec.size;
+              else if (p.type === 'image') h = p.h;
               else h = (p.r || 0) * 2;          // circle
               return y + h > page.start + 0.5 && y < page.end - 0.5;
             })
@@ -608,8 +631,9 @@
 
   /* --------------------------------------------------------- svg writer */
 
-  function primitivesToSvg(primitives, offsetY, width, height, background) {
+  function primitivesToSvg(primitives, offsetY, width, height, background, idPrefix) {
     var parts = [];
+    var clipSeq = 0;
 
     parts.push('<rect x="0" y="0" width="' + width + '" height="' + height +
       '" fill="' + (background || '#ffffff') + '"/>');
@@ -635,6 +659,27 @@
       if (p.type === 'circle') {
         parts.push('<circle cx="' + round(p.cx) + '" cy="' + round(p.cy - offsetY) +
           '" r="' + round(p.r) + '" fill="' + p.fill + '"/>');
+        return;
+      }
+
+      if (p.type === 'image') {
+        if (!p.href) return;
+        var clipId = (idPrefix || '') + 'imgclip' + (++clipSeq);
+        var imgAttrs = ' x="' + round(p.x) + '" y="' + round(y) +
+          '" width="' + round(p.w) + '" height="' + round(p.h) +
+          '" preserveAspectRatio="xMidYMid slice"';
+        /* A rounded photo (the avatar and rail photos are circles) needs a
+           clip: SVG <image> has no border-radius. The id is prefixed by page
+           because svgAll() nests every page in ONE document — unprefixed ids
+           would collide and page 2's photo would clip to page 1's box. */
+        if (p.radius > 0.5) {
+          parts.push('<defs><clipPath id="' + clipId + '">' +
+            '<rect x="' + round(p.x) + '" y="' + round(y) +
+            '" width="' + round(p.w) + '" height="' + round(p.h) +
+            '" rx="' + round(p.radius) + '"/></clipPath></defs>');
+          imgAttrs += ' clip-path="url(#' + clipId + ')"';
+        }
+        parts.push('<image href="' + escapeXml(p.href) + '"' + imgAttrs + '/>');
         return;
       }
 
@@ -664,7 +709,8 @@
 
   function svgForPage(model, index) {
     var page = model.pages[index];
-    return primitivesToSvg(page.primitives, page.offsetY, model.pageWidth, model.pageHeight, model.background);
+    return primitivesToSvg(page.primitives, page.offsetY, model.pageWidth,
+      model.pageHeight, model.background, '');
   }
 
   /* One SVG containing every page stacked vertically — still one valid,
@@ -676,7 +722,10 @@
 
     model.pages.forEach(function (page, i) {
       parts.push('<g transform="translate(0 ' + (i * model.pageHeight) + ')">');
-      parts.push(primitivesToSvg(page.primitives, page.offsetY, model.pageWidth, model.pageHeight, model.background)
+      /* Per-page id prefix: clipPath ids must stay unique inside the single
+         document svgAll() assembles. */
+      parts.push(primitivesToSvg(page.primitives, page.offsetY, model.pageWidth,
+          model.pageHeight, model.background, 'p' + i + '-')
         .replace(/^<svg[^>]*>/, '')
         .replace(/<\/svg>$/, ''));
       parts.push('</g>');

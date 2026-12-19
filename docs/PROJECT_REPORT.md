@@ -7,13 +7,12 @@
 | **Type** | Front-end only; no backend, no database, no build step at runtime |
 | **Author** | Sagar Chandpa |
 | **Date** | 28 November 2026 |
-| **Version** | 1.17a |
+| **Version** | 1.19 |
 | **Repository** | `github.com/sagarchandpa/resume-builder` |
 
-> **Scope of this revision.** This report was rewritten against the implementation
-> as it stands at v1.17a, not against earlier documentation. Every line count,
-> feature, state key and test figure below was read from the source or measured by
-> running the suite. Where something is planned rather than built, it is labelled.
+> **Scope of this revision.** This report reflects the v1.19 implementation.
+> Source counts and the test result were checked against the files and the full
+> Playwright run; planned work is labelled separately from delivered behavior.
 
 ---
 
@@ -26,12 +25,12 @@ A4 resume instantly, and the layout cannot break because the user never edits th
 document directly.
 
 What began as a one-page generator has grown into a small but complete document
-tool: five templates, four export formats, section ordering and visibility, rich
-text with lists, a design panel for typography, colour and spacing, and a
-full-screen preview. It remains a dependency-free static site — **10 JavaScript
-modules, about 4,250 lines of JS and 2,285 lines of CSS**, running from a plain
-folder on disk, storing everything locally, with no framework, server or build
-step in the shipped product.
+tool: six templates, four export formats, section ordering and visibility, rich
+text with lists, photo support, a design panel for typography, colour and spacing,
+and a full-screen preview. It remains a dependency-free static site — **10 JavaScript
+modules, 4,559 lines of JS and 2,454 lines of CSS**, running from a plain folder on
+disk, storing everything locally, with no framework, server or build step in the
+shipped product.
 
 ---
 
@@ -61,8 +60,9 @@ step in the shipped product.
 
 - Personal details, professional summary, work experience, education, skills and
   projects sections, with unlimited entries in every repeatable section.
-- **Five templates** — Modern, Minimal, Classic, Creative, Compact — with a live
-  gallery picker.
+- **Six templates** — Modern, Minimal, Classic, Creative, Compact and Sidebar.
+  Sidebar has a fixed two-column split and respects ordering and visibility within
+  each column.
 - **Design customization**: font stack (7 options), independent body and heading
   sizes, line spacing, section spacing, content spacing, page margin, 7 predefined
   palettes plus a custom accent colour, and a reset to defaults.
@@ -78,13 +78,16 @@ step in the shipped product.
 - **Four export formats** — PDF, Word (`.docx`), SVG and PNG — plus print/Save-as-PDF
   with a dedicated print stylesheet.
 - Auto-save to `localStorage`, plus JSON export and import.
+- Profile photo upload, client-side resize to 512px WebP, opt-in header avatar,
+  and photo in the Sidebar rail. Photo data stays local and travels with resume
+  JSON; DOCX remains text-only.
 - Responsive layout down to phone width.
 
 ### Deliberately excluded
 
 - User accounts, cloud storage, or sharing links.
 - Multiple named resumes per browser.
-- Photo upload and sidebar layouts.
+- Additional template variations beyond the delivered Sidebar layout.
 - AI-generated bullet points.
 - Server-side PDF rendering or a vector-text PDF library.
 
@@ -149,6 +152,7 @@ and selection are never disturbed.
   template: 'classic',
   accent: '#2563eb',
   personal: { fullName, jobTitle, email, phone, location, website, links },
+  photo: '',                     // validated image data URL
   summary: 'Intro text with **bold** and _italic_ markers',   // rich
   experience: [{
     role, company, location, start, end,
@@ -168,7 +172,8 @@ and selection are never disturbed.
     lineHeight: 1.55,           // 1.2–1.9
     sectionGap: 18,             // px, 8–32
     itemGap: 12,                // px, 4–24
-    margin: 54                  // px, 32–84
+    margin: 54,                 // px, 32–84
+    showAvatar: false            // opt-in in full-width templates
   }
 }
 ```
@@ -224,12 +229,12 @@ required or Chrome silently drops the accent bar.
 
 ```
 resume-builder/
-├── index.html              486   shell, form cards, design panel, preview chrome
-├── css/style.css         2,285   tokens, themes, paper views, templates, print
-├── js/                   4,245   ten modules (below)
+├── index.html              543   shell, form cards, design panel, preview chrome
+├── css/style.css         2,454   tokens, themes, paper views, templates, print
+├── js/                   4,559   ten modules (below)
 ├── tools/                  768   serve.py, build-preview.js, package-project.py
-├── tests/                2,319   Playwright specs + helpers (dev only)
-├── docs/                         thirteen documents + images/
+├── tests/                2,948   Playwright specs + helpers (dev only)
+├── docs/                         fourteen documents + images/
 ├── README.md, CHANGELOG.md, UPDATE-CHANGELOG.md, LICENSE, downloads.html
 └── playwright.config.js, package.json, .gitignore   (dev tooling only)
 ```
@@ -238,8 +243,8 @@ resume-builder/
 
 | Module | Lines | Responsibility |
 | --- | ---: | --- |
-| `app.js` | 1,934 | State, renderers, event handling, persistence, theme, paper view, section ordering and visibility, the design panel, and the rich-text toolbar |
-| `export-core.js` | 699 | Measures an offscreen clone of `#resume`; owns pagination and the shared geometry primitives |
+| `app.js` | 2,179 | State, renderers, event handling, persistence, theme, paper view, section ordering and visibility, photo handling, Sidebar layout and design panel |
+| `export-core.js` | 748 | Measures an offscreen clone of `#resume`; owns pagination, shared geometry and SVG image primitives |
 | `export-docx.js` | 724 | Builds the OOXML package: styles, numbering, document body, ZIP writer |
 | `export-pdf.js` | 248 | Minimal PDF 1.4 writer, one embedded raster per page |
 | `richtext.js` | 217 | Marker parser: escapes first, then emits a fixed tag set |
@@ -297,8 +302,8 @@ Configuration: `workers: 1`, `fullyParallel: false`, 60 s per test, Chromium at
 
 ### 6.2 Structure and current result
 
-**94 tests across 2 files and 21 groups** — verified by running `npx playwright test`
-during this revision: **94 passed** on Chromium.
+**127 tests across 2 files and 24 groups** — verified by running `npx playwright test`
+during this revision: **127 passed in 5.5 minutes** on Chromium.
 
 | File | Group | Tests |
 | --- | --- | ---: |
@@ -310,7 +315,9 @@ during this revision: **94 passed** on Chromium.
 | | preview overlay | 4 |
 | | scrolling | 6 |
 | | print path | 2 |
-| **subtotal** | | **57** |
+| | header alignment | 10 |
+| | photo and sidebar template | 11 |
+| **subtotal** | | **78** |
 | `export.spec.js` | export controls | 2 |
 | | SVG export | 3 |
 | | PNG export | 2 |
@@ -324,8 +331,10 @@ during this revision: **94 passed** on Chromium.
 | | section ordering in exports | 1 |
 | | empty and invalid data | 3 |
 | | error handling | 2 |
-| **subtotal** | | **37** |
-| **total** | | **94** |
+| | header alignment in exports | 6 |
+| | photo and sidebar in exports | 6 |
+| **subtotal** | | **49** |
+| **total** | | **127** |
 
 What the tests actually establish, beyond "the UI responds":
 
@@ -385,17 +394,17 @@ Every objective in §2 is met:
 
 - The application runs from a folder with no install, no build step and no network
   access.
-- The preview updates live; five templates are visually distinct while sharing one
-  data model.
+- The preview updates live; six templates share one data model, with Sidebar
+  providing a fixed two-column layout.
 - Four export formats and print-to-PDF all produce valid files, and the three vector
   formats derive from the same measurement so they cannot drift apart.
 - Refreshing, closing the tab or resetting loses nothing that was exported.
 - Ordering, visibility and design customization all update the preview immediately,
   survive a reload, and are honoured by every export.
 
-The shipped code is **7,016 lines** — 4,245 JS, 2,285 CSS, 486 HTML — across ten
-modules, plus a dev-only test suite of 2,319 lines and 768 lines of tooling. It remains readable end to end, which was
-an explicit objective.
+The shipped code is **7,556 lines** — 4,559 JS, 2,454 CSS and 543 HTML — across ten
+modules, plus a dev-only test suite of 2,948 lines and 768 lines of tooling. It
+remains readable end to end, which was an explicit objective.
 
 ---
 
@@ -445,7 +454,7 @@ an explicit objective.
 
 **Architectural improvements worth making**
 
-1. **Split `app.js` (1,934 lines).** It has grown three times its original size and
+1. **Split `app.js` (2,179 lines).** It has grown three times its original size and
    now owns six distinct concerns. Extracting the design panel, section visibility
    and the rich-text toolbar into their own modules would match the exporter layout
    and make each independently testable.
@@ -458,17 +467,21 @@ an explicit objective.
 4. **Test width.** Firefox and WebKit projects in the Playwright config, plus an
    automated accessibility pass (axe) and a screen-reader smoke test.
 
+**Delivered from the previous backlog**
+
+- Photo upload, opt-in avatar and one fixed Sidebar template (previous item 8) are
+  delivered in v1.19. Further template variations are outside this release.
+
 **Features deliberately deferred**
 
 5. A third interface theme (pure-black OLED) — a new token block and a three-way
    cycle.
 6. **Multiple named resumes** per browser, using IndexedDB.
 7. **Share by URL** — encode state into the fragment.
-8. **Photo and sidebar templates**, and a two-column layout family.
-9. **Exact pagination controls** — manual page breaks, rather than the browser's
+8. **Exact pagination controls** — manual page breaks, rather than the browser's
    automatic choice.
-10. **Tag-style skills input** so individual skills can be reordered.
-11. **Per-entry visibility** (hide one job without hiding the whole section), and a
+9. **Tag-style skills input** so individual skills can be reordered.
+10. **Per-entry visibility** (hide one job without hiding the whole section), and a
     resume-wide "no bullets" master switch.
 
 ---
@@ -479,13 +492,12 @@ The project set out to show that a genuinely useful document tool does not need 
 framework, a server or a dependency tree. It needs a clear data model, a rendering
 function that trusts that model, and a stylesheet that understands paper.
 
-At v1.17a that claim has been tested more broadly than originally planned. Six
-features were added on top of the original design — templates, ordering, visibility,
-design customization, rich text and export formats — without changing the shape of
-the state object, without a single runtime dependency, and without breaking a save
-from any earlier version. The suite grew from 30 checks to 94, and the recurring
-technique that kept it honest was measurement: pinned output hashes, real bounding
-boxes and unzipped Word XML, rather than assertions that a control merely exists.
+At v1.19 that claim has been tested more broadly than originally planned. The
+application now includes six templates, ordering, visibility, design customization,
+rich text, photo support and four export formats, without a runtime dependency or
+breaking earlier saves. The suite has 127 checks; pinned output hashes, measured
+geometry and inspected Word XML verify output rather than merely the presence of
+controls.
 
 ---
 
@@ -530,8 +542,8 @@ resume-builder/
 │   ├── build-preview.js       optional single-file bundler
 │   └── package-project.py     Full Project ZIP builder
 ├── tests/
-│   ├── regression.spec.js     57 tests
-│   ├── export.spec.js         37 tests
+│   ├── regression.spec.js     78 tests
+│   ├── export.spec.js         49 tests
 │   └── helpers.js
 ├── docs/
 │   ├── README.md              index of the documentation set
@@ -545,9 +557,10 @@ resume-builder/
 │   ├── DARK-MODE.md
 │   ├── PAPER-VIEWS.md
 │   ├── EXPORTS.md
+│   ├── PHOTOS-AND-SIDEBAR.md
 │   ├── PACKAGING.md
 │   ├── PROJECT_REPORT.md      (this document)
-│   └── images/                19 screenshots used by these documents
+│   └── images/                20 screenshots used by these documents
 ├── README.md                  front door
 ├── CHANGELOG.md               release history
 ├── UPDATE-CHANGELOG.md        generated per release ZIP
@@ -562,6 +575,7 @@ resume-builder/
 | [`README.md`](../README.md) | what the app is, how to run it, screenshots |
 | [`DOCUMENTATION.md`](DOCUMENTATION.md) | data model, function reference, export pipeline, extension guide |
 | [`DESIGN-CUSTOMIZATION.md`](DESIGN-CUSTOMIZATION.md) | the design panel, sheet tokens, template ratios, Word mapping |
+| [`PHOTOS-AND-SIDEBAR.md`](PHOTOS-AND-SIDEBAR.md) | photo validation, avatar and Sidebar rendering, exports and DOCX limits |
 | [`SECTION-ORDERING.md`](SECTION-ORDERING.md) | `sectionOrder`, drag and keyboard reordering |
 | [`SECTION-VISIBILITY.md`](SECTION-VISIBILITY.md) | `sectionHidden`, the eye toggles, removal vs hiding |
 | [`RICH-TEXT.md`](RICH-TEXT.md) | markers, the parser, the safety property, bullet switches |

@@ -81,10 +81,10 @@ Ten numbered sections. Key ones:
   resets those tokens so the export is always white.
 - **§7 templates** — `.template-classic`, `.template-modern`,
   `.template-minimal`, `.template-creative` and `.template-compact` override
-  typography, spacing, rules and the header treatment only. They never touch the
-  markup, so the seven `export-*.js` modules measure the same DOM either way and
-  every export follows the selected template. Keep new layouts single-flow: the
-  paginator only cuts pages in vertical gaps between blocks.
+  typography, spacing, rules and the header treatment. The sixth, `.template-sidebar`,
+  is a two-column layout with a fixed rail/main section split. The flat templates
+  retain their shared flow; Sidebar is documented in
+  [`PHOTOS-AND-SIDEBAR.md`](PHOTOS-AND-SIDEBAR.md).
 - **§10 print** — hides the toolbar and the entire form, removes the shadow and
   any `transform: scale()`, sets `@page { size: A4; margin: 0 }`, adds
   `break-inside: avoid` to sections so entries are not split across pages, and
@@ -203,7 +203,8 @@ generated and git-ignored.
 
 ```js
 {
-  template: "modern" | "minimal" | "classic" | "creative" | "compact",
+  template: "modern" | "minimal" | "classic" | "creative" | "compact" | "sidebar",
+  photo: "",                              // validated base64 image data URL
   accent:   "#2563eb",                     // any hex colour
 
   /* Order of the five body sections. Kept beside the content, never inside it,
@@ -227,7 +228,8 @@ generated and git-ignored.
     lineHeight:  1.55,      // 1.2–1.9
     sectionGap:  18,        // px, 8–32
     itemGap:     12,        // px, 4–24
-    margin:      54         // px, 32–84
+    margin:      54,        // px, 32–84
+    showAvatar:  false      // header photo opt-in; Sidebar always shows the photo
   },
 
   personal: {
@@ -333,7 +335,9 @@ The app uses two keys:
 | `RichText.toHtml(text, opts)` | Escapes first, then emits only `<strong>`, `<em>`, `<u>`, `<ul>`, `<ol>`, `<li>` and `.res-num`. `opts.para` lets the caller keep its own wrapper element. |
 | `runsFromHtml(html, base)` | In `export-docx.js`: walks the parser's tags into `<w:b/>`, `<w:i/>`, `<w:u/>` runs. Takes HTML, not markers — see RICH-TEXT.md §6. |
 | `applyDesign()` | Writes `state.design` into inline custom properties on `#resume`. Called from `renderResume()`, next to the accent. Only non-default values are written, so the print/export token blocks keep their own rhythm. |
-| `normalizeDesign(design)` | Clamps and repairs a loaded design block; fills defaults when it is missing, which is how pre-feature saves keep working. Also validates `headerAlign`, falling back to `template` for any unknown value. |
+| `normalizeDesign(design)` | Clamps and repairs a loaded design block; fills defaults when it is missing, which is how pre-feature saves keep working. Also validates `headerAlign` and accepts `showAvatar` only when it is the literal boolean `true`. |
+| `sanitizePhoto(value)` | Accepts only a base64 image data URL under the size cap; other values become an empty string. |
+| `syncPhotoUi()` | Mirrors `state.photo` to the thumbnail, Add/Change label, Remove visibility and avatar-switch availability. |
 | `headerAlign` design key | `template` (default) or `center`. Written as the class `align-header-center` on `#resume` rather than a custom property, so it can outrank Classic's own `text-align` and re-flow Compact's flex header. |
 | `initPreview()` | Owns the full-screen preview: copies `#resume` into `#preview-resume` on open, handles Esc / backdrop / ✕, keeps Tab inside the dialog, and binds the `P` shortcut. |
 | `syncSectionOrderToDom()` | Puts the form cards in `state.sectionOrder`, and does nothing when they already match so focus is not lost. |
@@ -505,6 +509,7 @@ Each sizeable feature has its own file beside this one:
 | File | Covers |
 | --- | --- |
 | [`DESIGN-CUSTOMIZATION.md`](DESIGN-CUSTOMIZATION.md) | the Design panel, sheet tokens, template ratios, Word mapping |
+| [`PHOTOS-AND-SIDEBAR.md`](PHOTOS-AND-SIDEBAR.md) | photo validation, avatar and Sidebar rendering, image export path, DOCX limitation |
 | [`SECTION-ORDERING.md`](SECTION-ORDERING.md) | `sectionOrder`, drag and keyboard reordering, DOCX order |
 | [`SCROLLING.md`](SCROLLING.md) | the viewport shell, both scroll boundaries, scrollbar styling |
 | [`SECTION-VISIBILITY.md`](SECTION-VISIBILITY.md) | `sectionHidden`, the eye toggles, and why removal beats hiding |
@@ -634,7 +639,9 @@ Manual checks that cover the whole surface:
   stack will substitute them.
 - No drag-and-drop reordering — items are ordered as added.
 - `localStorage` is per browser; there is no cloud sync or account.
-- No photo support or two-column sidebar template yet.
+- Word (`.docx`) stays text-only: photos and the visual Sidebar column layout are
+  intentionally omitted. SVG, PNG, PDF and browser print include supported photo
+  treatments. See [`PHOTOS-AND-SIDEBAR.md`](PHOTOS-AND-SIDEBAR.md).
 - Paper views are presentation only; a genuinely tinted resume would need a new
   template, not a view.
 - Only two themes (light / dark). A third would require cycling in

@@ -21,7 +21,8 @@ ruled out, how it is tested, and what was not verified.
 
 | Document | Feature |
 | --- | --- |
-| [`DESIGN-CUSTOMIZATION.md`](DESIGN-CUSTOMIZATION.md) | The Design panel: fonts, sizes, palettes, spacing, page margin, header alignment, and how each export follows them |
+| [`DESIGN-CUSTOMIZATION.md`](DESIGN-CUSTOMIZATION.md) | The Design panel: fonts, sizes, palettes, spacing, page margin, header alignment and photo switch |
+| [`PHOTOS-AND-SIDEBAR.md`](PHOTOS-AND-SIDEBAR.md) | Photo storage, avatar behavior, the Sidebar split and export limitations |
 | [`SECTION-ORDERING.md`](SECTION-ORDERING.md) | Dragging or keying the five body sections into any order |
 | [`SECTION-VISIBILITY.md`](SECTION-VISIBILITY.md) | Hiding a section from the resume without deleting its content |
 | [`RICH-TEXT.md`](RICH-TEXT.md) | Bold, italic, underline and lists in the description fields |

@@ -1559,3 +1559,190 @@ test.describe('header alignment', () => {
     await expect(page.locator('[data-header-align="template"]')).toHaveAttribute('aria-pressed', 'true');
   });
 });
+
+test.describe('photo and sidebar template', () => {
+  test('blank photo controls and avatar default are safe and disabled', async ({ page }) => {
+    await openBlank(page);
+
+    await expect(page.locator('#photo-preview')).toBeHidden();
+    await expect(page.locator('#photo-clear')).toBeHidden();
+    await expect(page.locator('#photo-pick')).toHaveText('Add photo');
+    await expect(page.locator('[data-avatar="off"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-avatar="off"]')).toBeDisabled();
+    await expect(page.locator('[data-avatar="on"]')).toBeDisabled();
+    await expect(page.locator('#resume .res-avatar')).toHaveCount(0);
+  });
+
+  test('sample contains the approved WebP photo but keeps the avatar off', async ({ page }) => {
+    await openWithSample(page);
+    const photo = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('resume-builder:data:v1')).photo);
+
+    expect(photo).toMatch(/^data:image\/webp;base64,/);
+    await expect(page.locator('#photo-preview')).toBeVisible();
+    await expect(page.locator('#photo-pick')).toHaveText('Change photo');
+    await expect(page.locator('[data-avatar="off"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#resume .res-avatar')).toHaveCount(0);
+  });
+
+  test('avatar toggle renders and persists after reload', async ({ page }) => {
+    await openWithSample(page);
+    await page.evaluate(() => { document.querySelector('#design-card').open = true; });
+    await page.locator('[data-avatar="on"]').click();
+    await page.waitForTimeout(700);
+
+    await expect(page.locator('#resume .res-avatar')).toHaveCount(1);
+    await expect(page.locator('#resume .res-header')).toHaveClass(/has-avatar/);
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.locator('#resume .res-avatar')).toHaveCount(1);
+    await expect(page.locator('[data-avatar="on"]')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('removing a photo clears it and disables the avatar switch', async ({ page }) => {
+    await openWithSample(page);
+    await page.locator('#photo-clear').click();
+    await page.waitForTimeout(700);
+
+    const photo = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('resume-builder:data:v1')).photo);
+    expect(photo).toBe('');
+    await expect(page.locator('#photo-preview')).toBeHidden();
+    await expect(page.locator('#photo-clear')).toBeHidden();
+    await expect(page.locator('[data-avatar="on"]')).toBeDisabled();
+    await expect(page.locator('#resume .res-avatar')).toHaveCount(0);
+  });
+
+  test('upload downsizes an image to at most 512 pixels and stores WebP', async ({ page }) => {
+    await openBlank(page);
+    const base64 = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 600;
+      canvas.height = 400;
+      const ctx = canvas.getContext('2d');
+      const gradient = ctx.createLinearGradient(0, 0, 600, 400);
+      gradient.addColorStop(0, '#2563eb');
+      gradient.addColorStop(1, '#f97316');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 600, 400);
+      return canvas.toDataURL('image/png').split(',')[1];
+    });
+    await page.locator('#photo-file').setInputFiles({
+      name: 'test-photo.png', mimeType: 'image/png', buffer: Buffer.from(base64, 'base64')
+    });
+    await page.waitForTimeout(700);
+
+    const result = await page.evaluate(() => new Promise((resolve) => {
+      const photo = JSON.parse(localStorage.getItem('resume-builder:data:v1')).photo;
+      const image = new Image();
+      image.onload = () => resolve({ url: photo.slice(0, 24), width: image.naturalWidth, height: image.naturalHeight });
+      image.onerror = () => resolve({ url: 'BROKEN', width: 0, height: 0 });
+      image.src = photo;
+    }));
+    expect(result.url.startsWith('data:image/webp;base64,')).toBe(true);
+    expect(result.width).toBeGreaterThan(0);
+    expect(result.height).toBeGreaterThan(0);
+    expect(Math.max(result.width, result.height)).toBeLessThanOrEqual(512);
+    await expect(page.locator('#photo-preview')).toBeVisible();
+  });
+
+  test('invalid persisted photo and avatar values normalize safely', async ({ page }) => {
+    await openWithSample(page);
+    await page.evaluate(() => {
+      const key = 'resume-builder:data:v1';
+      const state = JSON.parse(localStorage.getItem(key));
+      state.photo = 'javascript:alert(1)';
+      state.template = 'not-a-template';
+      state.design.showAvatar = 'yes';
+      localStorage.setItem(key, JSON.stringify(state));
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+
+    await expect(page.locator('#template-select')).toHaveValue('classic');
+    await expect(page.locator('#photo-preview')).toBeHidden();
+    await expect(page.locator('[data-avatar="off"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-avatar="on"]')).toBeDisabled();
+    await expect(page.locator('#resume .res-avatar')).toHaveCount(0);
+  });
+
+  test('photo limit rejects an oversized persisted data URL', async ({ page }) => {
+    await openWithSample(page);
+    await page.evaluate(() => {
+      const key = 'resume-builder:data:v1';
+      const state = JSON.parse(localStorage.getItem(key));
+      state.photo = 'data:image/png;base64,' + 'A'.repeat(1200000);
+      localStorage.setItem(key, JSON.stringify(state));
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.locator('#photo-preview')).toBeHidden();
+    const photo = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('resume-builder:data:v1')).photo);
+    expect(photo).toContain('data:image/png;base64,');
+    expect(photo.length).toBeGreaterThan(1200000);
+  });
+
+  test('Sidebar is available in the gallery and select', async ({ page }) => {
+    await openBlank(page);
+    await expect(page.locator('[data-template-pick]')).toHaveCount(6);
+    await expect(page.locator('[data-template-pick="sidebar"]')).toBeAttached();
+    await expect(page.locator('#template-select option[value="sidebar"]')).toHaveCount(1);
+  });
+
+  test('sidebar keeps its fixed section split and places the photo in the rail', async ({ page }) => {
+    await openWithSample(page);
+    await page.click('.tp-head');
+    await page.locator('[data-template-pick="sidebar"]').click();
+    await page.waitForTimeout(700);
+
+    const columns = await page.evaluate(() => {
+      const rail = document.querySelector('#resume .res-rail');
+      const main = document.querySelector('#resume .res-main-col');
+      return {
+        rail: [...rail.querySelectorAll('.res-section-title')].map((el) => el.textContent.trim()),
+        main: [...main.querySelectorAll('.res-section-title')].map((el) => el.textContent.trim()),
+        header: !!rail.querySelector('.res-header'),
+        photo: rail.querySelectorAll('.res-avatar').length
+      };
+    });
+    expect(columns.rail).toEqual(['Education', 'Skills']);
+    expect(columns.main).toEqual(['Summary', 'Experience', 'Projects']);
+    expect(columns.header).toBe(true);
+    expect(columns.photo).toBe(1); // the sidebar always shows its rail photo
+  });
+
+  test('sidebar respects section order within each fixed column', async ({ page }) => {
+    await openWithSample(page);
+    await page.evaluate(() => {
+      const key = 'resume-builder:data:v1';
+      const state = JSON.parse(localStorage.getItem(key));
+      state.sectionOrder = ['projects', 'skills', 'summary', 'experience', 'education'];
+      localStorage.setItem(key, JSON.stringify(state));
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.click('.tp-head');
+    await page.locator('[data-template-pick="sidebar"]').click();
+    await page.waitForTimeout(700);
+
+    const order = await page.evaluate(() => ({
+      rail: [...document.querySelectorAll('#resume .res-rail .res-section-title')].map((el) => el.textContent.trim()),
+      main: [...document.querySelectorAll('#resume .res-main-col .res-section-title')].map((el) => el.textContent.trim())
+    }));
+    expect(order.rail).toEqual(['Skills', 'Education']);
+    expect(order.main).toEqual(['Projects', 'Summary', 'Experience']);
+  });
+
+  test('hidden sidebar section is omitted from its column', async ({ page }) => {
+    await openWithSample(page);
+    await page.evaluate(() => {
+      const key = 'resume-builder:data:v1';
+      const state = JSON.parse(localStorage.getItem(key));
+      state.template = 'sidebar';
+      state.sectionHidden = ['skills'];
+      localStorage.setItem(key, JSON.stringify(state));
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    const rail = await page.locator('#resume .res-rail .res-section-title').allTextContents();
+    expect(rail.map((title) => title.trim())).toEqual(['Education']);
+    await expect(page.locator('#resume .res-main-col .res-section-title')).toHaveCount(3);
+  });
+});
+

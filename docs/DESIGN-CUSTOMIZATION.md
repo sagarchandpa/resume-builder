@@ -14,7 +14,8 @@ out for if you change it. This is the companion to the implementation in
 | Typography | Font | 7 system stacks | Template default | Whole sheet |
 | Typography | Body size | 11–17 px | 13.5 | Every size on the sheet, proportionally |
 | Typography | Heading size | 9–15 px | 11.5 | Section headings only |
-| Typography | Header alignment | Left / Center | Left | Name, job title and contact line only |
+| Typography | Header alignment | Template / Center | Template | Name, job title and contact line only |
+| Typography | Header photo | Off / On | Off | Circular avatar in the five full-width templates; Sidebar always shows its rail photo |
 | Colour | Palette | 7 presets | Blue `#2563eb` | The single `state.accent` |
 | Colour | Accent picker | Any hex | `#2563eb` | Same value as the top-bar picker |
 | Spacing | Line spacing | 1.2–1.9 | 1.55 | Global `line-height` |
@@ -115,15 +116,18 @@ design: {
   sectionGap: 18,      // 8–32
   itemGap: 12,         // 4–24
   margin: 54,         // 32–84
-  headerAlign: "template" | "center"
+  headerAlign: "template" | "center",
+  showAvatar: false    // strict boolean; the Sidebar rail ignores this switch
 }
 ```
 
 - Lives beside the content in the same `state` object, so the existing
   `localStorage` autosave and JSON export carry it with no new storage key.
 - `normalizeDesign()` runs on every load: unknown font → default, out-of-range
-  numbers clamped, missing block filled. **A save from before this feature has no
-  `design` key at all and still loads** with the defaults.
+  numbers clamped, missing block filled. `showAvatar` is enabled only by the literal
+  boolean `true`. **A save from before this feature has no `design` key and still
+  loads** with the defaults. The photo itself is `state.photo`, separate from design
+  settings; details are in [`PHOTOS-AND-SIDEBAR.md`](PHOTOS-AND-SIDEBAR.md).
 - There is deliberately still only **one** accent in the data — `state.accent`.
   The palette buttons and the panel's colour input write that same value, so the
   app can never develop two competing accents.
@@ -204,4 +208,5 @@ pinned SVG, PNG and DOCX hashes**; and centring survives exporting all four form
 Geometry is measured with a `Range` over the element's contents, never with
 `getBoundingClientRect` on the element: the header boxes are full-width, so their
 rectangles sit in the same place whichever way the text inside is aligned and would
-pass a broken implementation.
+pass a broken implementation. Photo and Sidebar behavior are covered separately in
+[`PHOTOS-AND-SIDEBAR.md`](PHOTOS-AND-SIDEBAR.md).

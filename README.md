@@ -29,17 +29,15 @@ Below 1020px the settings and actions wrap onto their own rows, and below 560px
 
 - **Live resume preview** — every keystroke re-renders the A4 sheet instantly.
   There is no "generate" step.
-- **Five templates, switchable any time without losing content.** Pick one from
+- **Six templates, switchable any time without losing content.** Pick one from
   the dropdown, or open the collapsed **Template** strip above the sheet and
-  click a card:
-  **Modern Professional** (accent rule under the header, accent section titles,
-  two-column skills), **Minimal / Clean** (no rules or borders, letterspaced
-  labels, generous whitespace), **Traditional / Corporate** (centred serif,
-  uppercase name, centred section rules), **Creative / Designer** (full-width
-  accent header band with reversed text, oversized name, accent rule down each
-  section) and **Compact** (dense, built to fit one page). Templates change
-  presentation only — the same resume data drives every one, and all four export
-  formats follow the selected template.
+  click a card: **Modern Professional**, **Minimal / Clean**,
+  **Traditional / Corporate**, **Creative / Designer**, **Compact**, or the new
+  **Sidebar**. Sidebar puts the photo, identity, contact details, Skills and
+  Education in a fixed rail; Summary, Experience and Projects occupy the main
+  column. Section order still applies within each column, and hidden sections are
+  omitted. The other five templates retain their existing layouts. All six use
+  the same resume data and follow the selected template in the export formats.
 - **Bold, italic, underline and lists** — a compact toolbar follows the field you
   are editing and writes Markdown-style markers, so **bold**, _italic_,
   __underline__, bullets and numbered lists all appear in the preview and in every
@@ -58,14 +56,20 @@ Below 1020px the settings and actions wrap onto their own rows, and below 560px
   Details in [`SECTION-ORDERING.md`](docs/SECTION-ORDERING.md).
 - **Custom accent colours** — a colour picker drives the template's highlight
   colour. The choice is stored with the resume, not with the interface theme.
+- **Profile photo** — upload a PNG, JPEG or WebP in Personal details. It is
+  downscaled to 512 pixels and stored locally in the resume; choose whether it
+  appears in a full-width header, or use the fixed photo rail in Sidebar. The
+  sample resume includes the project owner's approved photo. Word exports stay
+  text-only. See [`PHOTOS-AND-SIDEBAR.md`](docs/PHOTOS-AND-SIDEBAR.md).
 - **Repeatable sections** — add or remove any number of work experience,
   education, skill groups and projects. Each entry can be deleted individually.
 - **Design customization** — a **Design** panel with font, body and heading size,
   seven professional palettes plus any custom accent, line spacing, section and
-  content spacing, page margin, and **header alignment** (left or centred, across all
-  five templates). Every control updates the preview immediately, the settings are
-  saved with the resume, and all four export formats follow them. **Reset design**
-  puts everything back. See [`DESIGN-CUSTOMIZATION.md`](docs/DESIGN-CUSTOMIZATION.md).
+  content spacing, page margin, **header alignment**, and an opt-in **Header photo**
+  switch. Photos are off by default in the five full-width templates; Sidebar always
+  shows its rail photo. Settings save with the resume and reach the supported
+  exports. **Reset design** puts the design settings back. See
+  [`DESIGN-CUSTOMIZATION.md`](docs/DESIGN-CUSTOMIZATION.md).
 - **Full-screen preview** — a **Preview** button (or the `P` key) opens the resume at
   real A4 size over the current window, with no new tab and no popup. Esc, the ✕ or
   a click outside closes it; there is a Download PDF button inside it too.
@@ -215,7 +219,7 @@ resume-builder/
 │   └── style.css               all styling: tokens, light + dark palettes,
 │                               paper palette + views, templates, print rules
 ├── js/
-│   ├── sample-data.js          sample resume object used by "Load sample"
+│   ├── sample-data.js          sample resume data, including the approved photo
 │   ├── app.js                  state, rendering, events, autosave, theme, paper view
 │   ├── export-core.js          measures the sheet, paginates, serialises to SVG
 │   ├── export-file.js          filenames + Blob download
@@ -236,6 +240,7 @@ resume-builder/
 │   ├── DOCUMENTATION.md        data model, function reference, export pipeline,
 │   │                           extension guide (+ how to add a format)
 │   ├── DESIGN-CUSTOMIZATION.md the Design panel: tokens, templates, Word mapping
+│   ├── PHOTOS-AND-SIDEBAR.md   photo storage, avatar switch, Sidebar layout + exports
 │   ├── SECTION-ORDERING.md     reordering sections: data model, DnD, key path
 │   ├── SECTION-VISIBILITY.md   hiding sections: data model, editor, exports
 │   ├── RICH-TEXT.md            markers, the parser, export map
@@ -248,7 +253,7 @@ resume-builder/
 │   ├── EXPORTS.md              the four export formats: how they work, limits
 │   ├── PACKAGING.md            Full Project ZIP contract
 │   ├── PROJECT_REPORT.md       aims, design decisions, testing, conclusions
-│   └── images/                 19 screenshots used by these documents
+│   └── images/                 20 screenshots used by these documents
 ├── downloads/                  generated release ZIPs (git-ignored)
 ├── downloads.html              download page for the packaged releases
 ├── README.md                   this file
@@ -325,7 +330,7 @@ Being explicit about what has and has not been checked:
 **Verified during development** (headless Chromium against the real files):
 
 - Live preview updates, adding and removing entries in every repeatable section.
-- All five templates render, and template switching preserves content —
+- All six templates render, and template switching preserves content —
   asserted across every template, including empty and multi-page resumes.
 - Accent colour changes apply to the resume.
 - Auto-save persists across a page reload; reset and sample loading work.
@@ -411,7 +416,7 @@ is provided as is, without warranty of any kind.
 - Drag-and-drop reordering of experience items.
 - A skills tag input instead of comma-separated text.
 - PDF export via a library (jsPDF / html2pdf) for exact page breaks.
-- Optional photo and two-column sidebar layout.
+- More template variations beyond the Sidebar layout.
 - Share-by-link using URL-encoded data (no server needed for small resumes).
 - Server-side storage and accounts — a separate project, not part of this build.
 

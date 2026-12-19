@@ -10,6 +10,34 @@
 
 ---
 
+## v1.19 — photo support and sidebar template
+
+A resume can now carry a locally stored profile photo, with an opt-in avatar for the
+five full-width templates and a fixed photo rail in a new Sidebar template. The
+sample resume includes the project owner's approved photo. DOCX intentionally stays
+text-only; the other image-capable exports include the photo when the layout calls
+for it.
+
+| File | Change | Why |
+| --- | --- | --- |
+| `js/app.js` | Photo upload, resize/validation, persisted `photo`, avatar control and Sidebar's fixed section split | Keep image handling local and the layout membership predictable |
+| `js/sample-data.js` | Approved 512px WebP photo added to sample data | Makes the feature demonstrable without a remote asset |
+| `index.html` | Photo controls, avatar switch and Sidebar gallery/select option | Expose the feature through existing panels |
+| `css/style.css` | Photo UI, avatar treatments and two-column Sidebar styling | Keep the new layout scoped and responsive |
+| `js/export-core.js` | SVG `<image>` primitive with per-image circular clipping | PNG and programmatic PDF inherit photo support from the shared SVG path |
+| `tests/regression.spec.js` | 11 new tests | Upload, validation, avatar, fixed columns, ordering and visibility |
+| `tests/export.spec.js` | 6 new tests | Photo SVG/PNG/PDF, text-only DOCX, Sidebar exports and baseline hashes |
+| `docs/PHOTOS-AND-SIDEBAR.md` | New feature guide | Data, privacy, rendering, export limits and test coverage |
+| `README.md`, `CHANGELOG.md`, `docs/README.md`, `docs/DOCUMENTATION.md`, `docs/DESIGN-CUSTOMIZATION.md`, `docs/PROJECT_REPORT.md` | Feature/index/reference updates | Keep the documentation set consistent with the shipped behavior |
+
+The avatar remains **Off by default**. With a photo present but the avatar Off, the
+preview and pinned default SVG, PNG and DOCX content remain unchanged. The Sidebar
+rail always shows its photo; its fixed split is Skills/Education on the rail and
+Summary/Experience/Projects in the main column, with user ordering honored within
+each column and hidden sections omitted.
+
+---
+
 ## v1.18 — header alignment control
 
 Every template decided the resume header's alignment on its own: Classic centred it,

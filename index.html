@@ -68,6 +68,7 @@
             <option value="classic">Traditional / Corporate</option>
             <option value="creative">Creative / Designer</option>
             <option value="compact">Compact (dense)</option>
+            <option value="sidebar">Sidebar (two-column)</option>
           </select>
         </span>
       </label>
@@ -167,6 +168,20 @@
                   <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true" focusable="false"><rect x="0" y="1.6" width="12" height="1.7" rx=".85"/><rect x="2" y="5.15" width="8" height="1.7" rx=".85"/><rect x=".75" y="8.7" width="10.5" height="1.7" rx=".85"/></svg>
                   Center
                 </button>
+              </div>
+            </div>
+
+            <!-- Header photo: the small avatar on the five full-width
+                 templates. Off by default, so an untouched resume renders and
+                 exports exactly as before; disabled until a photo exists.
+                 The sidebar template ignores this switch — its rail always
+                 shows the photo. -->
+            <div class="design-row design-row--wrap">
+              <span class="design-label" id="design-avatar-label">Header photo</span>
+              <div class="segmented avatar-control" role="group"
+                   aria-labelledby="design-avatar-label">
+                <button type="button" data-avatar="off" aria-pressed="true">Off</button>
+                <button type="button" data-avatar="on" aria-pressed="false">On</button>
               </div>
             </div>
           </fieldset>
@@ -270,6 +285,23 @@
             <span>LinkedIn / GitHub</span>
             <input type="text" data-path="personal.links" placeholder="github.com/sagarchandpa" />
           </label>
+
+          <!-- Profile photo. Stored as a downscaled data URL on state.photo —
+               no upload, no server; the file never leaves the device. The
+               sidebar template shows it in its rail; the other templates show
+               it in the header when the Design panel's Header photo switch is
+               on (off by default). -->
+          <div class="photo-row">
+            <span class="photo-label">Photo</span>
+            <img id="photo-preview" class="photo-thumb" alt="" hidden />
+            <span class="photo-actions">
+              <button type="button" class="btn" id="photo-pick">Add photo</button>
+              <button type="button" class="btn" id="photo-clear" hidden>Remove</button>
+            </span>
+            <input type="file" id="photo-file"
+                   accept="image/png,image/jpeg,image/webp" hidden />
+            <span class="photo-hint">PNG, JPEG or WebP — resized to 512 px</span>
+          </div>
         </div>
       </details>
 
@@ -457,6 +489,10 @@
           <button type="button" class="tpl-chip" data-template-pick="compact" aria-pressed="false">
             <span class="tpl-thumb tpl-thumb-compact" aria-hidden="true"><i></i><i></i><i></i></span>
             <span class="tpl-name">Compact (dense)</span>
+          </button>
+          <button type="button" class="tpl-chip" data-template-pick="sidebar" aria-pressed="false">
+            <span class="tpl-thumb tpl-thumb-sidebar" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="tpl-name">Sidebar</span>
           </button>
         </div>
       </details>

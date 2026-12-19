@@ -941,3 +941,101 @@ test.describe('header alignment in exports', () => {
     expect(stillCentred).toBe(true);
   });
 });
+
+test.describe('photo and sidebar in exports', () => {
+  const PIN = {
+    svg: 'c43b01d7831b40ec609e981cf8fb179ef74e34b4967f62895b67ab9bf89e3b51',
+    png: '8dd705a19fadfc821e31d19d2b660d303cb4bd269d85d966102be2c83a964f27',
+    doc: '529844cfe8a0d4dbffc544fc0159519a942a571596546690859ff62d9bdda645',
+    styles: 'be6d6d9f853fc731fe8e23913bad87953e8716e4a793318ae6a4363f67be7232'
+  };
+  const sha = (buffer) => crypto.createHash('sha256').update(buffer).digest('hex');
+
+  test('photo present with avatar off preserves pinned SVG, PNG and DOCX content', async ({ page }) => {
+    await openWithSample(page);
+
+    const svg = await exportAs(page, 'svg');
+    expect(sha(svg.buffer)).toBe(PIN.svg);
+    expect(svg.buffer.toString('utf8')).not.toContain('<image');
+
+    const png = await exportAs(page, 'png');
+    expect(sha(png.buffer)).toBe(PIN.png);
+
+    const docx = await exportAs(page, 'docx');
+    const entries = readZip(docx.buffer);
+    expect(sha(entries['word/document.xml'])).toBe(PIN.doc);
+    expect(sha(entries['word/styles.xml'])).toBe(PIN.styles);
+  });
+
+  test('avatar-on SVG embeds the photo and clips it to a circle', async ({ page }) => {
+    await openWithSample(page);
+    await page.evaluate(() => { document.querySelector('#design-card').open = true; });
+    await page.locator('[data-avatar="on"]').click();
+    await page.waitForTimeout(700);
+
+    const svg = (await exportAs(page, 'svg')).buffer.toString('utf8');
+    expect(svg).toContain('<image href="data:image/webp;base64,');
+    expect(svg).toContain('<clipPath');
+    expect(svg).toContain('clip-path="url(#');
+  });
+
+  test('avatar-on PNG and PDF remain valid and reflect the photo', async ({ page }) => {
+    await openWithSample(page);
+    const plainPng = await exportAs(page, 'png');
+    await page.evaluate(() => { document.querySelector('#design-card').open = true; });
+    await page.locator('[data-avatar="on"]').click();
+    await page.waitForTimeout(700);
+
+    const photoPng = await exportAs(page, 'png');
+    expect(isPng(photoPng.buffer)).toBe(true);
+    expect(sha(photoPng.buffer)).not.toBe(sha(plainPng.buffer));
+    const pdf = await exportAs(page, 'pdf');
+    expect(isPdf(pdf.buffer)).toBe(true);
+  });
+
+  test('DOCX deliberately omits the photo and keeps document text pinned', async ({ page }) => {
+    await openWithSample(page);
+    await page.evaluate(() => { document.querySelector('#design-card').open = true; });
+    await page.locator('[data-avatar="on"]').click();
+    await page.waitForTimeout(700);
+
+    const docx = await exportAs(page, 'docx');
+    expect(isZip(docx.buffer)).toBe(true);
+    const entries = readZip(docx.buffer);
+    expect(Object.keys(entries).filter((name) => name.startsWith('word/media/'))).toEqual([]);
+    expect(sha(entries['word/document.xml'])).toBe(PIN.doc);
+  });
+
+  test('sidebar exports valid SVG, PNG, PDF and text-only DOCX', async ({ page }) => {
+    await openWithSample(page);
+    await page.click('.tp-head');
+    await page.locator('[data-template-pick="sidebar"]').click();
+    await page.waitForTimeout(700);
+
+    const svg = (await exportAs(page, 'svg')).buffer.toString('utf8');
+    expect(isSvg(svg)).toBe(true);
+    expect(svg).toContain('EDUCATION');
+    expect(svg).toContain('SUMMARY');
+    expect(isPng((await exportAs(page, 'png')).buffer)).toBe(true);
+    expect(isPdf((await exportAs(page, 'pdf')).buffer)).toBe(true);
+
+    const entries = readZip((await exportAs(page, 'docx')).buffer);
+    expect(entries['word/document.xml'].toString('utf8')).toContain('EXPERIENCE');
+    expect(Object.keys(entries).filter((name) => name.startsWith('word/media/'))).toEqual([]);
+  });
+
+  test('long photo resume has unique SVG clip ids across pages', async ({ page }) => {
+    await loadLongResume(page);
+    await page.evaluate(() => { document.querySelector('#design-card').open = true; });
+    await page.locator('[data-avatar="on"]').click();
+    await page.waitForTimeout(700);
+
+    const svg = (await exportAs(page, 'svg')).buffer.toString('utf8');
+    const ids = svg.match(/clipPath id="[^"]+"/g) || [];
+    const pages = (svg.match(/<g transform="translate\(0 /g) || []).length;
+    expect(ids.length).toBeGreaterThan(0);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(pages).toBeGreaterThanOrEqual(2);
+  });
+});
+

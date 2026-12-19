@@ -888,6 +888,38 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   min-width: 0;
 }
 
+/* Photo row (Personal details). The thumbnail IS the stored data URL, so the
+   preview can never drift from what will be saved. */
+.photo-row {
+  grid-column: span 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.photo-row .photo-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.photo-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--line);
+}
+.photo-hint {
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+
+/* .btn's inline-flex overrides the UA's [hidden] display rule (author styles
+   beat UA styles), so the Remove button would show even with no photo — the
+   same trap .preview-overlay[hidden] and .rt-toolbar[hidden] already work
+   around, scoped the same way. */
+.photo-row .btn[hidden] { display: none; }
+
 .field > span {
   font-size: 11.5px;
   font-weight: 550;
@@ -1109,7 +1141,10 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 
 .template-gallery {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  /* Three columns, not five: with six templates a five-column grid leaves a
+     single orphan chip on a second row, and the thumbs grow ~1.6x, which
+     makes the CSS-drawn miniatures readable again. */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   padding: 2px 10px 0;
 }
@@ -1221,6 +1256,28 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 .tpl-thumb-compact i:first-child { width: 52%; height: 4px; background: var(--accent); }
 .tpl-thumb-compact i:nth-child(2) { width: 94%; }
 .tpl-thumb-compact i:nth-child(3) { width: 88%; }
+
+/* Sidebar — accent photo circle top-left, a rail block down the left side,
+   body lines only in the main column */
+.tpl-thumb-sidebar { --thumb-body-top: 8px; }
+.tpl-thumb-sidebar::after { inset: 8px 5px 6px 36px; }
+.tpl-thumb-sidebar i:first-child {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.tpl-thumb-sidebar i:nth-child(2) {
+  position: absolute;
+  left: 5px;
+  top: 32px;
+  bottom: 6px;
+  width: 24%;
+  height: auto;
+  border-radius: 1px;
+  background: #e9eef6;
+}
+.tpl-thumb-sidebar i:nth-child(3) { display: none; }
 
 /* Below the two-column breakpoint the cards scroll sideways instead of
    shrinking to the point where the miniatures stop being readable. */
@@ -1428,6 +1485,37 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 }
 #resume.align-header-center.template-compact .res-name,
 #resume.align-header-center.template-compact .res-role { width: 100%; }
+
+/* The sidebar's rail header is left-aligned by design — it sits in a narrow
+   column where centring would fight the photo above it — so the Center
+   override is neutralised there. The switch stays about the full-width
+   headers, exactly as the docs say. */
+#resume.align-header-center.template-sidebar .res-header { text-align: left; }
+#resume.align-header-center.template-sidebar .res-header .res-contact {
+  justify-content: flex-start;
+}
+
+/* Profile photo.
+
+   The header becomes a flex column only when the avatar is present, so the
+   five templates without a photo keep their exact block layout — flex with
+   the default `stretch` keeps name/role/contact full width, so line wrapping
+   is unchanged too. The ring is the sheet's accent, so it follows the chosen
+   colour; the source image is square, and object-fit covers non-square
+   uploads. Classic centres its header, so its avatar centres with it;
+   Creative sits on the accent band, so its ring is white. */
+.res-header.has-avatar { display: flex; flex-direction: column; }
+.res-avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--paper-accent);
+  margin-bottom: 10px;
+  align-self: flex-start;
+}
+.template-classic .res-avatar { align-self: center; }
+.template-creative .res-avatar { border-color: #ffffff; }
 
 .res-section { margin-top: var(--sheet-section-gap, 18px); }
 
@@ -1696,6 +1784,36 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   letter-spacing: .02em;
 }
 
+/* Sidebar — two columns.
+
+   renderResume() builds the split: .res-rail carries the identity header
+   (photo, name, contact) plus Skills and Education, .res-main-col carries the
+   narrative sections, both in the user's section order. This block only has to
+   lay the two columns out. The rail is separated by a rule rather than a
+   filled panel: a tinted rail would print as a grey block on paper and would
+   fight the paper views. */
+.template-sidebar .res-layout {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 0 24px;
+  align-items: start;
+}
+.template-sidebar .res-rail {
+  padding-right: 20px;
+  border-right: 1px solid var(--paper-rule);
+}
+.template-sidebar .res-header {
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--paper-rule-soft);
+}
+.template-sidebar .res-name { font-size: calc(24px * var(--sheet-scale, 1)); }
+.template-sidebar .res-role { font-size: calc(13px * var(--sheet-scale, 1)); }
+.template-sidebar .res-avatar {
+  width: 112px;
+  height: 112px;
+}
+
 /* ---------- Design panel ----------
    Compact by design: label, control and live value on one row, grouped into
    three fieldsets. The range inputs stretch, the value column is fixed so the
@@ -1825,6 +1943,12 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
   gap: 5px;
 }
 .align-control svg { fill: currentColor; flex: 0 0 auto; }
+
+/* Header photo switch: the same segmented shell as header alignment, so the
+   same two things are undone — the paper-swatch dot and the gap it leaves.
+   Disabled until a photo exists, hence the greyed-out state. */
+.avatar-control button::before { display: none; }
+.avatar-control button:disabled { opacity: .45; cursor: not-allowed; }
 
 /* ---------- Section reordering ----------
    The grip sits in the card header so a drag can never start inside a form

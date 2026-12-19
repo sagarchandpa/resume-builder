@@ -380,7 +380,8 @@ object in `app.js`, add a `renderX()` function, and call it from `renderResume()
 [`DOCUMENTATION.md`](docs/DOCUMENTATION.md) walks through it.
 
 **Change the sample resume** — edit `js/sample-data.js`; it is plain data with no
-logic.
+logic. The current sample reflects the user's Senior Web Designer role and provided
+website; unknown contact details and experience highlights stay empty.
 
 **Retune the dark theme** — every dark colour is in one block:
 `:root[data-theme="dark"]` in `css/style.css`. Nothing else needs touching.

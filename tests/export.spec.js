@@ -11,6 +11,20 @@ const {
   isPng, pngSize, isPdf, pdfPageCount, isZip, readZip, isSvg
 } = require('./helpers');
 
+async function openWithTestHighlights(page) {
+  await openWithSample(page);
+  await page.evaluate(() => {
+    const key = 'resume-builder:data:v1';
+    const data = JSON.parse(localStorage.getItem(key));
+    data.experience[0].summary = 'Building and maintaining responsive web interfaces in HTML, CSS and JavaScript.\n' +
+      'Working with jQuery, Bootstrap and Angular on client-side interfaces.\n' +
+      'Implementing designs in close collaboration with the design team.';
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForTimeout(450);
+}
+
 test.describe('export controls', () => {
   test('all four format buttons are present and labelled', async ({ page }) => {
     await openBlank(page);
@@ -67,7 +81,9 @@ test.describe('SVG export', () => {
     const text = file.buffer.toString('utf8');
 
     expect(text).toContain('Sagar Chandpa');
-    expect(text).toContain('Web Designer / Front-End Developer');
+    expect(text).toContain('Senior Web Designer');
+    expect(text).toContain('RKIT Software Pvt. Ltd.');
+    expect(text).toContain('sagarchandpa.github.io');
     expect(text).toContain('B.Tech in Computer Engineering');
     expect(text).toContain('Rajkot, Gujarat, India');
     /* Section headings are uppercased by CSS and must survive as text. */
@@ -217,7 +233,9 @@ test.describe('DOCX export', () => {
 
     /* Text is present as <w:t> runs. */
     expect(doc).toContain('Sagar Chandpa');
-    expect(doc).toContain('Web Designer / Front-End Developer');
+    expect(doc).toContain('Senior Web Designer');
+    expect(doc).toContain('RKIT Software Pvt. Ltd.');
+    expect(doc).toContain('sagarchandpa.github.io');
     expect(doc).toContain('B.Tech in Computer Engineering');
     expect(doc.match(/<w:t[ >]/g).length).toBeGreaterThan(20);
 
@@ -228,7 +246,7 @@ test.describe('DOCX export', () => {
   });
 
   test('preserves structure: headings, items and bullet lists', async ({ page }) => {
-    await openWithSample(page);
+    await openWithTestHighlights(page);
     const file = await exportAs(page, 'docx');
     const doc = readZip(file.buffer)['word/document.xml'].toString('utf8');
 
@@ -297,7 +315,7 @@ test.describe('multi-page handling', () => {
 
 test.describe('bullet switch in exports', () => {
   test('all four formats drop the markers when bullets are off', async ({ page }) => {
-    await openWithSample(page);
+    await openWithTestHighlights(page);
 
     const onSvg = (await exportAs(page, 'svg')).buffer.toString('utf8');
     const onDoc = readZip((await exportAs(page, 'docx')).buffer)['word/document.xml'].toString('utf8');
@@ -437,20 +455,19 @@ test.describe('rich text in exports', () => {
     expect(isPng((await exportAs(page, 'png')).buffer)).toBe(true);
   });
 
-  test('plain text exports are byte-identical to before the feature', async ({ page }) => {
-    /* The whole feature must be inert when nobody types a marker. These are the
-       hashes from the previous release, including numbering.xml, which only
-       carries the decimal definition when a numbered list actually exists. */
+  test('plain text exports match the pinned current sample baseline', async ({ page }) => {
+    /* The rich-text feature is inert when no markers are typed. These hashes pin
+       the current confirmed sample data, including numbering.xml. */
     await openWithSample(page);
 
     expect(crypto.createHash('sha256').update((await exportAs(page, 'svg')).buffer).digest('hex'))
-      .toBe('c43b01d7831b40ec609e981cf8fb179ef74e34b4967f62895b67ab9bf89e3b51');
+      .toBe('a2f68e61e9ea73be7f49d8cf4bac7610a763ae529de49552ffea1f2d838542ed');
     expect(crypto.createHash('sha256').update((await exportAs(page, 'png')).buffer).digest('hex'))
-      .toBe('8dd705a19fadfc821e31d19d2b660d303cb4bd269d85d966102be2c83a964f27');
+      .toBe('c32f0935ed2cce41f68703aa88907e2a0db4c3f0a201d5a90f99049c23b64347');
 
     const zip = readZip((await exportAs(page, 'docx')).buffer);
     expect(crypto.createHash('sha256').update(zip['word/document.xml']).digest('hex'))
-      .toBe('529844cfe8a0d4dbffc544fc0159519a942a571596546690859ff62d9bdda645');
+      .toBe('df9945d1a340deaaa6fab97389a78d8192c28f9805cfa2ff76029c83db0d3507');
     expect(crypto.createHash('sha256').update(zip['word/numbering.xml']).digest('hex'))
       .toBe('484d5ba794f0f7160097d5abc40776d2812a26c507793ebd4dd3f2cc55b65f8c');
   });
@@ -491,11 +508,10 @@ test.describe('section visibility in exports', () => {
     const f = await exportAs(page, 'docx');
     const doc = readZip(f.buffer)['word/document.xml'].toString('utf8');
 
-    /* The heading and the item text are gone. Note: "Front-End Developer" would be
-       a false positive here — it is also the applicant's job title in the header,
-       which is not part of the Experience section. */
+    /* The heading and employer are gone. The role remains in the personal header,
+       so the employer is the unambiguous check for the hidden experience item. */
     expect(doc).not.toContain('EXPERIENCE');
-    expect(doc).not.toContain('Building and maintaining responsive web interfaces');
+    expect(doc).not.toContain('RKIT Software Pvt. Ltd.');
     /* and nothing else was disturbed */
     expect(doc).toContain('EDUCATION');
     expect(doc).toContain('SKILLS');
@@ -514,7 +530,7 @@ test.describe('section visibility in exports', () => {
 
     const svg = (await exportAs(page, 'svg')).buffer.toString('utf8');
     expect(svg).not.toContain('>EXPERIENCE<');
-    expect(svg).not.toContain('Building and maintaining responsive web interfaces');
+    expect(svg).not.toContain('RKIT Software Pvt. Ltd.');
     /* the rest of the resume is untouched */
     expect(svg).toContain('>EDUCATION<');
     expect(svg).toContain('>SKILLS<');
@@ -554,23 +570,23 @@ test.describe('section visibility in exports', () => {
     expect(isPng((await exportAs(page, 'png')).buffer)).toBe(true);
   });
 
-  test('nothing hidden reproduces the previous export byte for byte', async ({ page }) => {
-    /* Regression guard: the visibility feature must be inert at its default.
-       These are the pinned hashes from before it existed. */
+  test('nothing hidden reproduces the pinned sample exports', async ({ page }) => {
+    /* Regression guard: visibility is inert at its default. These hashes pin the
+       current sample exports. */
     await openWithSample(page);
 
     const svg = await exportAs(page, 'svg');
     expect(crypto.createHash('sha256').update(svg.buffer).digest('hex'))
-      .toBe('c43b01d7831b40ec609e981cf8fb179ef74e34b4967f62895b67ab9bf89e3b51');
+      .toBe('a2f68e61e9ea73be7f49d8cf4bac7610a763ae529de49552ffea1f2d838542ed');
 
     const png = await exportAs(page, 'png');
     expect(crypto.createHash('sha256').update(png.buffer).digest('hex'))
-      .toBe('8dd705a19fadfc821e31d19d2b660d303cb4bd269d85d966102be2c83a964f27');
+      .toBe('c32f0935ed2cce41f68703aa88907e2a0db4c3f0a201d5a90f99049c23b64347');
 
     const docx = await exportAs(page, 'docx');
     const zip = readZip(docx.buffer);
     expect(crypto.createHash('sha256').update(zip['word/document.xml']).digest('hex'))
-      .toBe('529844cfe8a0d4dbffc544fc0159519a942a571596546690859ff62d9bdda645');
+      .toBe('df9945d1a340deaaa6fab97389a78d8192c28f9805cfa2ff76029c83db0d3507');
   });
 
   test('a hidden section comes back in its place in the export', async ({ page }) => {
@@ -675,10 +691,10 @@ test.describe('design customization in exports', () => {
     await openWithSample(page);
     const svg = await exportAs(page, 'svg');
     expect(crypto.createHash('sha256').update(svg.buffer).digest('hex'))
-      .toBe('c43b01d7831b40ec609e981cf8fb179ef74e34b4967f62895b67ab9bf89e3b51');
+      .toBe('a2f68e61e9ea73be7f49d8cf4bac7610a763ae529de49552ffea1f2d838542ed');
     const png = await exportAs(page, 'png');
     expect(crypto.createHash('sha256').update(png.buffer).digest('hex'))
-      .toBe('8dd705a19fadfc821e31d19d2b660d303cb4bd269d85d966102be2c83a964f27');
+      .toBe('c32f0935ed2cce41f68703aa88907e2a0db4c3f0a201d5a90f99049c23b64347');
 
     const docx = await exportAs(page, 'docx');
     const zip = readZip(docx.buffer);
@@ -913,15 +929,15 @@ test.describe('header alignment in exports', () => {
        resume must not change by a single byte. */
     const svg = await exportAs(page, 'svg');
     expect(crypto.createHash('sha256').update(svg.buffer).digest('hex'))
-      .toBe('c43b01d7831b40ec609e981cf8fb179ef74e34b4967f62895b67ab9bf89e3b51');
+      .toBe('a2f68e61e9ea73be7f49d8cf4bac7610a763ae529de49552ffea1f2d838542ed');
 
     const png = await exportAs(page, 'png');
     expect(crypto.createHash('sha256').update(png.buffer).digest('hex'))
-      .toBe('8dd705a19fadfc821e31d19d2b660d303cb4bd269d85d966102be2c83a964f27');
+      .toBe('c32f0935ed2cce41f68703aa88907e2a0db4c3f0a201d5a90f99049c23b64347');
 
     const docx = readZip((await exportAs(page, 'docx')).buffer);
     expect(crypto.createHash('sha256').update(docx['word/document.xml']).digest('hex'))
-      .toBe('529844cfe8a0d4dbffc544fc0159519a942a571596546690859ff62d9bdda645');
+      .toBe('df9945d1a340deaaa6fab97389a78d8192c28f9805cfa2ff76029c83db0d3507');
     expect(crypto.createHash('sha256').update(docx['word/styles.xml']).digest('hex'))
       .toBe('be6d6d9f853fc731fe8e23913bad87953e8716e4a793318ae6a4363f67be7232');
   });
@@ -944,9 +960,9 @@ test.describe('header alignment in exports', () => {
 
 test.describe('photo and sidebar in exports', () => {
   const PIN = {
-    svg: 'c43b01d7831b40ec609e981cf8fb179ef74e34b4967f62895b67ab9bf89e3b51',
-    png: '8dd705a19fadfc821e31d19d2b660d303cb4bd269d85d966102be2c83a964f27',
-    doc: '529844cfe8a0d4dbffc544fc0159519a942a571596546690859ff62d9bdda645',
+    svg: 'a2f68e61e9ea73be7f49d8cf4bac7610a763ae529de49552ffea1f2d838542ed',
+    png: 'c32f0935ed2cce41f68703aa88907e2a0db4c3f0a201d5a90f99049c23b64347',
+    doc: 'df9945d1a340deaaa6fab97389a78d8192c28f9805cfa2ff76029c83db0d3507',
     styles: 'be6d6d9f853fc731fe8e23913bad87953e8716e4a793318ae6a4363f67be7232'
   };
   const sha = (buffer) => crypto.createHash('sha256').update(buffer).digest('hex');

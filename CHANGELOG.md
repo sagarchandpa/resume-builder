@@ -10,6 +10,23 @@
 
 ---
 
+## v1.19.2 — update the sample resume profile
+
+The Sample resume now reflects the user's current Senior Web Designer position at
+RKIT Software Pvt. Ltd. in Rajkot, starting August 2023, and includes the website
+URL supplied by the user. Email and experience highlights remain blank because no
+values were provided; export hash pins were refreshed for this confirmed sample data.
+
+| File | Change | Why |
+| --- | --- | --- |
+| `js/sample-data.js` | Update the current job title, employer, location, dates and website; clear the placeholder email and unspecified highlights | Keep the sample grounded in user-provided information |
+| `tests/regression.spec.js` | Verify the updated sample fields and empty unknown fields | Guard the profile data |
+| `tests/export.spec.js` | Update expected sample text, use explicit test-only bullet fixtures, and refresh pinned hashes | Preserve coverage without inventing resume content |
+| `docs/DOCUMENTATION.md`, `docs/SECTION-VISIBILITY.md`, `README.md` | Correct the sample-data description and the sample-specific visibility-test example | Keep usage notes accurate |
+| `CHANGELOG.md` | Record the profile update | Release history |
+
+---
+
 ## v1.19.1 — scrollable template gallery
 
 Opening the Template picker on a shorter viewport could leave the lower template

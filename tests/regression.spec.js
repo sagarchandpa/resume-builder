@@ -12,7 +12,20 @@ test.describe('editor', () => {
   test('loads the sample resume into the preview', async ({ page }) => {
     await openWithSample(page);
     await expect(page.locator('#resume .res-name')).toHaveText('Sagar Chandpa');
-    await expect(page.locator('#resume .res-role')).toHaveText('Web Designer / Front-End Developer');
+    await expect(page.locator('#resume .res-role')).toHaveText('Senior Web Designer');
+    await page.waitForTimeout(500);
+    const saved = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('resume-builder:data:v1')));
+    expect(saved.personal.website).toBe('http://sagarchandpa.github.io');
+    expect(saved.personal.email).toBe('');
+    expect(saved.experience[0]).toMatchObject({
+      role: 'Senior Web Designer',
+      company: 'RKIT Software Pvt. Ltd.',
+      location: 'Rajkot, Gujarat, India',
+      start: 'August 2023',
+      end: 'Present',
+      summary: ''
+    });
   });
 
   test('typing in a field updates the preview', async ({ page }) => {
@@ -278,6 +291,18 @@ test.describe('editor', () => {
 
 test.describe('bullet switch', () => {
   const toggle = () => '[data-index-bool="bullets"]';
+  const addTestHighlights = async (page) => {
+    await page.evaluate(() => {
+      const key = 'resume-builder:data:v1';
+      const data = JSON.parse(localStorage.getItem(key));
+      data.experience[0].summary = 'Building and maintaining responsive web interfaces in HTML, CSS and JavaScript.\n' +
+        'Working with jQuery, Bootstrap and Angular on client-side interfaces.\n' +
+        'Implementing designs in close collaboration with the design team.';
+      localStorage.setItem(key, JSON.stringify(data));
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForTimeout(450);
+  };
 
   test('every job entry has a bullet switch, on by default', async ({ page }) => {
     await openWithSample(page);
@@ -291,6 +316,7 @@ test.describe('bullet switch', () => {
 
   test('switching bullets off replaces the dots with plain lines', async ({ page }) => {
     await openWithSample(page);
+    await addTestHighlights(page);
     expect(await page.$$eval('#resume ul.res-bullets li', e => e.length)).toBe(3);
 
     await page.locator(toggle()).first().uncheck();
@@ -368,6 +394,7 @@ test.describe('bullet switch', () => {
 
   test('the choice survives a reload and defaults to bullets for older saves', async ({ page }) => {
     await openWithSample(page);
+    await addTestHighlights(page);
     await page.locator(toggle()).first().uncheck();
     await expect.poll(() => page.evaluate(() =>
       JSON.parse(localStorage.getItem('resume-builder:data:v1')).experience[0].bullets))

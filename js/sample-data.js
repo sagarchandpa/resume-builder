@@ -3,9 +3,9 @@
    A realistic resume used by the "Load sample" button.
    Pure data only — no logic here, so it is easy to edit or replace.
 
-   Only confirmed information is filled in. Employer names, the institution,
-   grades and achievements are not known, so those fields are left empty rather
-   than invented — the app skips empty parts instead of printing blanks.
+   Only confirmed information is filled in. School, email, phone, grades,
+   responsibilities and achievements are not provided, so those fields stay
+   empty rather than being invented — the app skips empty parts.
    ========================================================================== */
 
 window.SAMPLE_RESUME = {
@@ -22,11 +22,11 @@ window.SAMPLE_RESUME = {
 
   personal: {
     fullName: 'Sagar Chandpa',
-    jobTitle: 'Web Designer / Front-End Developer',
-    email: 'sagar.chandpa@example.com',
+    jobTitle: 'Senior Web Designer',
+    email: '',
     phone: '',
     location: 'Rajkot, Gujarat, India',
-    website: '',
+    website: 'http://sagarchandpa.github.io',
     links: 'github.com/sagarchandpa'
   },
 
@@ -38,15 +38,12 @@ window.SAMPLE_RESUME = {
 
   experience: [
     {
-      role: 'Front-End Developer',
-      company: '',
+      role: 'Senior Web Designer',
+      company: 'RKIT Software Pvt. Ltd.',
       location: 'Rajkot, Gujarat, India',
-      start: 'Aug 2022',
+      start: 'August 2023',
       end: 'Present',
-      summary:
-        'Building and maintaining responsive web interfaces in HTML, CSS and JavaScript.\n' +
-        'Working with jQuery, Bootstrap and Angular on client-side interfaces.\n' +
-        'Implementing designs in close collaboration with the design team.'
+      summary: ''
     }
   ],
 

@@ -172,9 +172,9 @@ Three testing traps, all hit while writing these:
 
 - **Section titles are uppercased by CSS**, and the vector exporters serialise
   computed style, so the SVG contains `>EXPERIENCE<`, never `Experience`.
-- **"Front-End Developer" is also the applicant's job title** in the header, so it
-  is a false positive when asserting a section is gone — assert on text unique to
-  the section body instead.
+- **The applicant's role is also printed in the personal header**, so it can be
+  a false positive when asserting Experience is gone — assert on text unique to
+  the experience body (such as the employer name) instead.
 - **Saving is debounced**, so any assertion that reads `localStorage` straight after
   an interaction must poll.
 

@@ -93,8 +93,9 @@ Ten numbered sections. Key ones:
 
 ### Scrolling hierarchy
 
-The app fills the viewport and never page-scrolls on desktop. Only two elements are
-scroll containers, so there is no nested-scroll maze:
+The app fills the viewport and never page-scrolls on desktop. The editor and sheet
+have two main scroll boundaries; an open, tall Template gallery is a third bounded
+scroll region so the lower template row remains reachable:
 
 ```
 body                     height: 100dvh, overflow: hidden, flex column
@@ -104,6 +105,8 @@ body                     height: 100dvh, overflow: hidden, flex column
    └─ .preview-panel     flex column, min-height: 0
       ├─ .preview-toolbar      flex: 0 0 auto  (pinned)
       ├─ .template-picker      flex: 0 0 auto  (pinned)
+      │  └─ .template-gallery  max-height: min(70vh, 560px), overflow-y: auto
+                                               <-- while picker is open
       └─ .paper-wrap      flex: 1 1 auto, min-height: 0, overflow-y: auto
                                                <-- preview scrolls here
 ```

@@ -1141,6 +1141,11 @@ details:not([open]) > .card-head::after { transform: rotate(-90deg); }
 
 .template-gallery {
   display: grid;
+  /* The open picker is pinned above the sheet, so bound its gallery and let
+     the cards scroll internally instead of clipping the lower row offscreen. */
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   /* Three columns, not five: with six templates a five-column grid leaves a
      single orphan chip on a second row, and the thumbs grow ~1.6x, which
      makes the CSS-drawn miniatures readable again. */

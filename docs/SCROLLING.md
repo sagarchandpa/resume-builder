@@ -7,8 +7,10 @@ Companion to `css/style.css` §2b (scrollbars) and §3b (the application shell).
 
 ## 1. The layout
 
-The app fills the viewport and never page-scrolls on desktop. Only **two** elements
-are scroll containers, so there is no nested-scroll maze:
+The app fills the viewport and never page-scrolls on desktop. The editor and sheet
+have two main scroll boundaries; when the Template picker is open, its tall gallery
+gets a third, bounded scroll region so the lower row does not disappear below the
+viewport:
 
 ```
 body                     height: 100dvh, overflow: hidden, flex column
@@ -18,6 +20,8 @@ body                     height: 100dvh, overflow: hidden, flex column
    └─ .preview-panel     flex column, min-height: 0
       ├─ .preview-toolbar      flex: 0 0 auto  (pinned)
       ├─ .template-picker      flex: 0 0 auto  (pinned)
+      │  └─ .template-gallery  max-height: min(70vh, 560px), overflow-y: auto
+                                               <-- only while the picker is open
       └─ .paper-wrap      flex: 1 1 auto, min-height: 0, overflow-y: auto
                                                <-- the preview scrolls here
 ```
@@ -42,7 +46,12 @@ phone would mean two scrollbars and a scroll trap.
 - **`100dvh`, not `100vh`.** `vh` measures the viewport with mobile browser chrome
   retracted, so the bottom of the layout would sit off-screen.
 - **`overscroll-behavior: contain`** on both panels stops a wheel gesture at the
-  end of one panel from chaining into the other.
+  end of one panel from chaining into the other. The open template gallery uses
+  the same rule to keep its scroll local.
+- **The template gallery is bounded, not the picker.** `.template-gallery` uses
+  `max-height: min(70vh, 560px)` with `overflow-y: auto`; the header stays pinned
+  and every card can be reached without moving the sheet. At narrow widths the
+  cards keep their existing horizontal strip layout.
 - **`scrollbar-gutter: stable`** so content does not shift sideways when a bar
   appears.
 - **`.paper-wrap` keeps `overflow-x: auto`.** Below roughly 1352px the 794px A4

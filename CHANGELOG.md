@@ -10,6 +10,21 @@
 
 ---
 
+## v1.19.1 — scrollable template gallery
+
+Opening the Template picker on a shorter viewport could leave the lower template
+row clipped, with no scroll region to reach it. The gallery is now height-bounded and
+scrolls internally; the sheet remains stationary while all template cards stay
+accessible.
+
+| File | Change | Why |
+| --- | --- | --- |
+| `css/style.css` | Cap `.template-gallery` at `min(70vh, 560px)` and enable contained vertical scrolling | Keep the pinned picker usable without pushing the sheet offscreen |
+| `tests/regression.spec.js` | Regression test for gallery scroll extent, last-card reachability and an unchanged sheet scroll position | Prevent the clipping bug from returning |
+| `README.md`, `docs/SCROLLING.md`, `docs/DOCUMENTATION.md` | Document the gallery's internal scroll boundary | Keep the usage notes and scroll model current |
+
+---
+
 ## v1.19 — photo support and sidebar template
 
 A resume can now carry a locally stored profile photo, with an opt-in avatar for the

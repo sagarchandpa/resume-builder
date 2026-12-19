@@ -178,6 +178,32 @@ test.describe('editor', () => {
     await expect(page.locator('.template-gallery')).toBeVisible();
   });
 
+  test('an open template gallery scrolls to every row without moving the sheet', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openWithSample(page);
+    await page.click('.tp-head');
+
+    const gallery = page.locator('.template-gallery');
+    const sheet = page.locator('.paper-wrap');
+    const sheetTopBefore = await sheet.evaluate((el) => el.scrollTop);
+    const before = await gallery.evaluate((el) => ({
+      height: el.clientHeight,
+      scrollHeight: el.scrollHeight,
+      overflowY: getComputedStyle(el).overflowY
+    }));
+    expect(before.overflowY).toBe('auto');
+    expect(before.scrollHeight).toBeGreaterThan(before.height);
+
+    const after = await gallery.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+      return { top: el.scrollTop, max: el.scrollHeight - el.clientHeight };
+    });
+    expect(after.top).toBeGreaterThan(0);
+    expect(after.top).toBe(after.max);
+    expect(await sheet.evaluate((el) => el.scrollTop)).toBe(sheetTopBefore);
+    await expect(page.locator('[data-template-pick="sidebar"]')).toBeVisible();
+  });
+
   test('accent colour reaches the sheet as --resume-accent', async ({ page }) => {
     await openWithSample(page);
     await page.evaluate(() => {

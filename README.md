@@ -31,7 +31,9 @@ Below 1020px the settings and actions wrap onto their own rows, and below 560px
   There is no "generate" step.
 - **Six templates, switchable any time without losing content.** Pick one from
   the dropdown, or open the collapsed **Template** strip above the sheet and
-  click a card: **Modern Professional**, **Minimal / Clean**,
+  click a card. The expanded gallery scrolls internally when it is taller than
+  the available viewport, so every template remains reachable. Choices include
+  **Modern Professional**, **Minimal / Clean**,
   **Traditional / Corporate**, **Creative / Designer**, **Compact**, or the new
   **Sidebar**. Sidebar puts the photo, identity, contact details, Skills and
   Education in a fixed rail; Summary, Experience and Projects occupy the main

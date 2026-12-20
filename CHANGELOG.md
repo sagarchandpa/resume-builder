@@ -10,6 +10,20 @@
 
 ---
 
+## v1.19.5 — reorganize the sample skills
+
+The Load sample's skills are now grouped into the six categories supplied by the
+user, with each technology assigned to the requested group.
+
+| File | Change | Why |
+| --- | --- | --- |
+| `js/sample-data.js` | Replace the old four skill groups with Front-End, Frameworks, Libraries, Backend, Databases and Programming | Match the user's requested categorization |
+| `tests/regression.spec.js`, `tests/export.spec.js` | Assert the full skill categories and their exported labels | Keep data and output aligned |
+| `README.md`, `docs/DOCUMENTATION.md` | Note that the sample uses categorized skills | Keep documentation accurate |
+| `CHANGELOG.md` | Record the update | Release history |
+
+---
+
 ## v1.19.4 — add the sample LinkedIn profile
 
 The Load sample's professional links now include the supplied LinkedIn profile path,

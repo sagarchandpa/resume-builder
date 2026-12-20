@@ -60,10 +60,12 @@ window.SAMPLE_RESUME = {
   ],
 
   skills: [
-    { category: 'Languages', items: 'HTML, CSS, JavaScript, TypeScript' },
-    { category: 'Frameworks & Libraries', items: 'jQuery, Bootstrap, Swiper, Angular, DevExtreme' },
-    { category: 'Programming', items: 'C, C++, C#, Java, Python, PHP' },
-    { category: 'Databases', items: 'MySQL, SQLite' }
+    { category: 'Front-End', items: 'HTML, CSS, JavaScript, TypeScript' },
+    { category: 'Frameworks', items: 'Angular, Bootstrap' },
+    { category: 'Libraries', items: 'jQuery, DevExtreme, Swiper' },
+    { category: 'Backend', items: 'PHP, Python' },
+    { category: 'Databases', items: 'MySQL, SQLite' },
+    { category: 'Programming', items: 'C, C++, C#, Java' }
   ],
 
   projects: [

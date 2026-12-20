@@ -381,7 +381,7 @@ object in `app.js`, add a `renderX()` function, and call it from `renderResume()
 
 **Change the sample resume** — edit `js/sample-data.js`; it is plain data with no
 logic. The current sample reflects the user's Senior Web Designer role, provided
-website, LinkedIn URL and professional summary; unknown contact details and experience highlights stay empty.
+website, LinkedIn URL, professional summary and categorized skills; unknown contact details and experience highlights stay empty.
 
 **Retune the dark theme** — every dark colour is in one block:
 `:root[data-theme="dark"]` in `css/style.css`. Nothing else needs touching.

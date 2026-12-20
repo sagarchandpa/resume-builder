@@ -23,6 +23,14 @@ test.describe('editor', () => {
     expect(saved.summary).toBe('Front-End Developer and Senior Web Designer with professional experience building responsive web interfaces and interactive web applications. Skilled in JavaScript, HTML, CSS, Angular, TypeScript, jQuery and DevExtreme, with additional experience in backend technologies and database systems. Interested in developing maintainable, user-focused applications and continuously expanding technical expertise.');
     expect(await page.locator('[data-counter-for="summary"]').textContent()).toBe('405 / 450 characters');
     expect((await page.locator('[data-counter-for="summary"]').getAttribute('style')) || '').not.toContain('#c2382f');
+    expect(saved.skills).toEqual([
+      { category: 'Front-End', items: 'HTML, CSS, JavaScript, TypeScript' },
+      { category: 'Frameworks', items: 'Angular, Bootstrap' },
+      { category: 'Libraries', items: 'jQuery, DevExtreme, Swiper' },
+      { category: 'Backend', items: 'PHP, Python' },
+      { category: 'Databases', items: 'MySQL, SQLite' },
+      { category: 'Programming', items: 'C, C++, C#, Java' }
+    ]);
     expect(saved.experience[0]).toMatchObject({
       role: 'Senior Web Designer',
       company: 'RKIT Software Pvt. Ltd.',

@@ -10,6 +10,20 @@
 
 ---
 
+## v1.19.4 — add the sample LinkedIn profile
+
+The Load sample's professional links now include the supplied LinkedIn profile path,
+while retaining the existing GitHub profile.
+
+| File | Change | Why |
+| --- | --- | --- |
+| `js/sample-data.js` | Add `linkedin.com/in/sagarchandpa` to the comma-separated profile links | Include the user's LinkedIn profile without removing GitHub |
+| `tests/regression.spec.js`, `tests/export.spec.js` | Assert the link is stored and preserved in export text | Guard contact data and output |
+| `README.md`, `docs/DOCUMENTATION.md` | Note the LinkedIn URL in the sample description | Keep documentation current |
+| `CHANGELOG.md` | Record the update | Release history |
+
+---
+
 ## v1.19.3 — update the sample professional summary
 
 The Load sample resume now uses the user-provided professional summary verbatim.

@@ -17,6 +17,8 @@ test.describe('editor', () => {
     const saved = await page.evaluate(() =>
       JSON.parse(localStorage.getItem('resume-builder:data:v1')));
     expect(saved.personal.website).toBe('http://sagarchandpa.github.io');
+    expect(saved.personal.links).toBe('github.com/sagarchandpa, linkedin.com/in/sagarchandpa');
+    await expect(page.locator('#resume .res-contact a[href="https://linkedin.com/in/sagarchandpa"]')).toHaveCount(1);
     expect(saved.personal.email).toBe('');
     expect(saved.summary).toBe('Front-End Developer and Senior Web Designer with professional experience building responsive web interfaces and interactive web applications. Skilled in JavaScript, HTML, CSS, Angular, TypeScript, jQuery and DevExtreme, with additional experience in backend technologies and database systems. Interested in developing maintainable, user-focused applications and continuously expanding technical expertise.');
     expect(await page.locator('[data-counter-for="summary"]').textContent()).toBe('405 / 450 characters');

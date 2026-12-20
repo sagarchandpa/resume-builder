@@ -27,7 +27,7 @@ window.SAMPLE_RESUME = {
     phone: '',
     location: 'Rajkot, Gujarat, India',
     website: 'http://sagarchandpa.github.io',
-    links: 'github.com/sagarchandpa'
+    links: 'github.com/sagarchandpa, linkedin.com/in/sagarchandpa'
   },
 
   summary:

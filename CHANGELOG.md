@@ -10,6 +10,22 @@
 
 ---
 
+## v1.19.3 — update the sample professional summary
+
+The Load sample resume now uses the user-provided professional summary verbatim.
+The summary is 405 characters, so the advisory counter limit is raised to 450 to
+keep the supplied text within the non-warning range.
+
+| File | Change | Why |
+| --- | --- | --- |
+| `js/sample-data.js` | Replace the old summary with the supplied wording | Keep the sample profile current and faithful to user-provided text |
+| `js/app.js`, `index.html` | Raise the summary counter hint from 400 to 450 characters | Avoid flagging the 405-character supplied summary |
+| `tests/regression.spec.js`, `tests/export.spec.js` | Assert the exact summary, counter state and export text | Guard sample content and rendering |
+| `docs/DOCUMENTATION.md`, `README.md` | Document the provided summary and new advisory limit | Keep guidance accurate |
+| `CHANGELOG.md` | Record the update | Release history |
+
+---
+
 ## v1.19.2 — update the sample resume profile
 
 The Sample resume now reflects the user's current Senior Web Designer position at

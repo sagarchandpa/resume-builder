@@ -87,7 +87,7 @@
     projectsList: document.getElementById('projects-list')
   };
 
-  const LIMITS = { summary: 400 };
+  const LIMITS = { summary: 450 };
 
   /* Upper bound for state.photo as a data URL (~900 KB of binary). The upload
      path re-encodes to 512 px WebP — the shipped sample is ~27K characters —

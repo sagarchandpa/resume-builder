@@ -31,10 +31,11 @@ window.SAMPLE_RESUME = {
   },
 
   summary:
-    'Web designer and front-end developer based in Rajkot, Gujarat, building responsive ' +
-    'websites and web interfaces in HTML, CSS and JavaScript. Working knowledge of Angular, ' +
-    'TypeScript and DevExtreme alongside jQuery and Bootstrap, with backend experience in ' +
-    'PHP and MySQL.',
+    'Front-End Developer and Senior Web Designer with professional experience building ' +
+    'responsive web interfaces and interactive web applications. Skilled in JavaScript, ' +
+    'HTML, CSS, Angular, TypeScript, jQuery and DevExtreme, with additional experience in ' +
+    'backend technologies and database systems. Interested in developing maintainable, ' +
+    'user-focused applications and continuously expanding technical expertise.',
 
   experience: [
     {

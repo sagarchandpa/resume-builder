@@ -61,7 +61,7 @@ Exports `window.SAMPLE_RESUME`: a realistic resume object. Data only, no logic.
 Loaded before `app.js`, so `app.js` can read it. It holds confirmed profile
 information; unknown optional fields such as email, phone and school stay empty,
 and the renderer skips them rather than printing blanks. The sample's current
-role, employer, location, dates and website are the user-provided details.
+role, employer, location, dates, website and professional summary are user-provided details.
 
 ### `js/app.js`
 An IIFE (`(function(){ 'use strict'; … })()`) so nothing leaks to global scope
@@ -241,7 +241,7 @@ generated and git-ignored.
     location, website, links               // all strings
   },
 
-  summary: "",                             // string, soft limit 400 chars
+  summary: "",                             // string, soft limit 450 chars
 
   experience: [{
     role, company, location, start, end,   // strings
@@ -346,7 +346,7 @@ The app uses two keys:
 | `initPreview()` | Owns the full-screen preview: copies `#resume` into `#preview-resume` on open, handles Esc / backdrop / ✕, keeps Tab inside the dialog, and binds the `P` shortcut. |
 | `syncSectionOrderToDom()` | Puts the form cards in `state.sectionOrder`, and does nothing when they already match so focus is not lost. |
 | `moveSection(key, delta)` | Moves one section by one place. Used by the ↑ / ↓ keyboard path on the drag grip. |
-| `updateCounters()` | Updates the "N / 400 characters" hint under Summary. |
+| `updateCounters()` | Updates the "N / 450 characters" hint under Summary. |
 
 ### Theme (dark mode)
 | Function | Purpose |
@@ -596,7 +596,7 @@ Manual checks that cover the whole surface:
 - [ ] Typing a name updates the preview on the first keystroke.
 - [ ] Add then remove an experience item — the preview loses that entry.
 - [ ] Removing the middle item of three leaves the right two.
-- [ ] Summary counter turns red past 400 characters.
+- [ ] Summary counter turns red past 450 characters.
 - [ ] Template switch changes layout and keeps all content.
 - [ ] Accent colour updates the preview immediately.
 - [ ] Reload the page — everything comes back.

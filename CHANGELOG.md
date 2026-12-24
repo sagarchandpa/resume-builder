@@ -10,6 +10,21 @@
 
 ---
 
+## v1.19.6 — use Sidebar as the sample default
+
+Load sample now opens in the Sidebar layout shown in the user's reference image.
+The page/paper theme remains unchanged; only the resume template selection changes.
+
+| File | Change | Why |
+| --- | --- | --- |
+| `js/sample-data.js` | Set the sample's `template` to `sidebar` and correct the photo note | Match the requested default layout |
+| `tests/regression.spec.js` | Assert Sidebar is active after loading the sample; preserve header-avatar tests with an explicit Modern fixture | Guard default and isolate unrelated behavior |
+| `tests/export.spec.js` | Update Sidebar sample export pins; verify the rail photo and keep full-width avatar export tests on Modern | Cover template-specific photo behavior |
+| `README.md`, `docs/DOCUMENTATION.md` | Document Sidebar as the Load sample default | Keep behavior clear |
+| `CHANGELOG.md` | Record the update | Release history |
+
+---
+
 ## v1.19.5 — reorganize the sample skills
 
 The Load sample's skills are now grouped into the six categories supplied by the

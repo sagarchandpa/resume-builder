@@ -380,8 +380,9 @@ object in `app.js`, add a `renderX()` function, and call it from `renderResume()
 [`DOCUMENTATION.md`](docs/DOCUMENTATION.md) walks through it.
 
 **Change the sample resume** — edit `js/sample-data.js`; it is plain data with no
-logic. The current sample reflects the user's Senior Web Designer role, provided
-website, LinkedIn URL, professional summary and categorized skills; unknown contact details and experience highlights stay empty.
+logic. The current sample loads the Sidebar template by default and reflects the
+user's Senior Web Designer role, provided website, LinkedIn URL, professional summary
+and categorized skills; unknown contact details and experience highlights stay empty.
 
 **Retune the dark theme** — every dark colour is in one block:
 `:root[data-theme="dark"]` in `css/style.css`. Nothing else needs touching.

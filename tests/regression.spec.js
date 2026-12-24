@@ -8,11 +8,19 @@
 const { test, expect } = require('@playwright/test');
 const { openWithSample, openBlank, loadLongResume } = require('./helpers');
 
+const openWithModernSample = async (page) => {
+  await openWithSample(page);
+  await page.selectOption('#template-select', 'modern');
+  await page.waitForTimeout(600);
+};
+
 test.describe('editor', () => {
   test('loads the sample resume into the preview', async ({ page }) => {
     await openWithSample(page);
     await expect(page.locator('#resume .res-name')).toHaveText('Sagar Chandpa');
     await expect(page.locator('#resume .res-role')).toHaveText('Senior Web Designer');
+    await expect(page.locator('#resume')).toHaveClass(/template-sidebar/);
+    await expect(page.locator('#template-current')).toHaveText('Sidebar');
     await page.waitForTimeout(500);
     const saved = await page.evaluate(() =>
       JSON.parse(localStorage.getItem('resume-builder:data:v1')));
@@ -20,6 +28,7 @@ test.describe('editor', () => {
     expect(saved.personal.links).toBe('github.com/sagarchandpa, linkedin.com/in/sagarchandpa');
     await expect(page.locator('#resume .res-contact a[href="https://linkedin.com/in/sagarchandpa"]')).toHaveCount(1);
     expect(saved.personal.email).toBe('');
+    expect(saved.template).toBe('sidebar');
     expect(saved.summary).toBe('Front-End Developer and Senior Web Designer with professional experience building responsive web interfaces and interactive web applications. Skilled in JavaScript, HTML, CSS, Angular, TypeScript, jQuery and DevExtreme, with additional experience in backend technologies and database systems. Interested in developing maintainable, user-focused applications and continuously expanding technical expertise.');
     expect(await page.locator('[data-counter-for="summary"]').textContent()).toBe('405 / 450 characters');
     expect((await page.locator('[data-counter-for="summary"]').getAttribute('style')) || '').not.toContain('#c2382f');
@@ -110,7 +119,7 @@ test.describe('editor', () => {
   });
 
   test('section order drives the preview in every template', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
 
     const titles = () => page.$$eval('#resume .res-section-title',
       els => els.map(e => e.textContent.trim()));
@@ -138,7 +147,7 @@ test.describe('editor', () => {
   });
 
   test('a drag-and-drop drop reorders and keeps the content', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
 
     const items = () => page.$$eval('#resume .res-item-title',
       els => els.map(e => e.textContent.trim()).sort());
@@ -168,7 +177,7 @@ test.describe('editor', () => {
   });
 
   test('the section order survives a reload', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
 
     await page.locator('[data-drag-handle="projects"]').focus();
     await page.keyboard.press('ArrowUp');
@@ -195,9 +204,8 @@ test.describe('editor', () => {
     const picker = page.locator('details.template-picker');
     await expect(picker).not.toHaveAttribute('open', '');
     await expect(page.locator('.template-gallery')).toBeHidden();
-    /* The active layout is still named while collapsed. The sample resume
-       carries template: 'modern', so that is the name to expect here. */
-    await expect(page.locator('#template-current')).toHaveText('Modern Professional');
+    /* The active layout remains named while the picker is collapsed. */
+    await expect(page.locator('#template-current')).toHaveText('Sidebar');
 
     await page.click('.tp-head');
     await expect(picker).toHaveAttribute('open', '');
@@ -606,7 +614,7 @@ test.describe('rich text formatting', () => {
   });
 
   test('formatting cannot inject markup', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
     await setText(page, 'summary',
       '<script>window.__pwned = 1<\/script><img src=x onerror="window.__pwned=2"> **bold**');
 
@@ -706,7 +714,7 @@ test.describe('section visibility', () => {
   const ALL = ['Summary', 'Experience', 'Education', 'Skills', 'Projects'];
 
   test('every section can be hidden and restored independently', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
     expect(await titles(page)).toEqual(ALL);
 
     for (const key of ['summary', 'experience', 'education', 'skills', 'projects']) {
@@ -791,7 +799,7 @@ test.describe('section visibility', () => {
   });
 
   test('a hidden section leaves no gap on the sheet', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
 
     /* Vertical space between consecutive sections, measured on the real sheet. */
     const gaps = () => page.evaluate(() => {
@@ -815,7 +823,7 @@ test.describe('section visibility', () => {
   });
 
   test('a hidden section returns to its configured position', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
 
     /* put Education between Experience and Skills, then hide it */
     await page.evaluate(() => {
@@ -847,7 +855,7 @@ test.describe('section visibility', () => {
   });
 
   test('reordering still works while a section is hidden', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
     await page.click('[data-vis-toggle="summary"]');
     await page.waitForTimeout(200);
 
@@ -877,7 +885,7 @@ test.describe('section visibility', () => {
   });
 
   test('visibility survives a reload and old saves load fully visible', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
     await page.click('[data-vis-toggle="skills"]');
     await page.click('[data-vis-toggle="projects"]');
     await expect.poll(() => page.evaluate(() =>
@@ -1120,7 +1128,7 @@ test.describe('design customization', () => {
   });
 
   test('design customization does not disturb section ordering', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
     await openPanel(page);
     await page.locator('#design-body-size').fill('16');
     await page.waitForTimeout(250);
@@ -1408,6 +1416,12 @@ async function openSamplePrint(page) {
 }
 
 test.describe('header alignment', () => {
+  const openWithModernSample = async (page) => {
+    await openWithSample(page);
+    await page.selectOption('#template-select', 'modern');
+    await page.waitForTimeout(600);
+  };
+
   /* The ink centre of an element's own text. A getBoundingClientRect on the
      element measures the full-width box, which sits at the same place whatever
      the alignment, so it proves nothing — the range is the real test. */
@@ -1447,7 +1461,7 @@ test.describe('header alignment', () => {
   };
 
   test('the control is in the design panel and defaults to template alignment', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
     await page.click('#design-card > summary');
 
     const buttons = page.locator('#design-card [data-header-align]');
@@ -1455,8 +1469,7 @@ test.describe('header alignment', () => {
     await expect(page.locator('[data-header-align="template"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('[data-header-align="center"]')).toHaveAttribute('aria-pressed', 'false');
 
-    // Left is the default, and for the sample's modern template that means a
-    // left-aligned name, not a centred one.
+    // Modern's template alignment is left, not centered.
     const before = await headerState(page);
     expect(before.align).toBe('start');
     expect(before.nameCentre).toBeLessThan(before.sheetCentre - 50);
@@ -1464,7 +1477,7 @@ test.describe('header alignment', () => {
   });
 
   test('switching to center centres the name, job title and contact line', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
     const before = await headerState(page);
     await setAlign(page, 'center');
     const after = await headerState(page);
@@ -1479,7 +1492,7 @@ test.describe('header alignment', () => {
   });
 
   test('switching back to left restores the original layout exactly', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
     const before = await headerState(page);
     await setAlign(page, 'center');
     await setAlign(page, 'template');
@@ -1492,12 +1505,12 @@ test.describe('header alignment', () => {
   });
 
   test('section headings and body content never move', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
     const before = await headerState(page);
     await setAlign(page, 'center');
     const after = await headerState(page);
 
-    // The sample's modern template keeps its section titles left-aligned.
+    // Header alignment never changes the section titles.
     expect(after.titleCentre).toBe(before.titleCentre);
     const body = await page.evaluate(() => {
       const el = document.querySelector('.res-bullets, .res-para, .res-skill-row');
@@ -1507,7 +1520,7 @@ test.describe('header alignment', () => {
   });
 
   test('the choice survives a reload', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
     await setAlign(page, 'center');
 
     // save() is debounced
@@ -1524,7 +1537,7 @@ test.describe('header alignment', () => {
   });
 
   test('works across all five templates', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
     const templates = ['modern', 'minimal', 'classic', 'creative', 'compact'];
     const results = [];
 
@@ -1567,7 +1580,7 @@ test.describe('header alignment', () => {
   });
 
   test('a save written before the setting existed still loads', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
     await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('resume-builder:data:v1'));
       delete s.design.headerAlign;
@@ -1582,7 +1595,7 @@ test.describe('header alignment', () => {
   });
 
   test('an unknown alignment value falls back to template alignment', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
     await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('resume-builder:data:v1'));
       s.design.headerAlign = 'sideways';
@@ -1596,7 +1609,7 @@ test.describe('header alignment', () => {
   });
 
   test('switching alignment never changes resume content', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
     const read = () => page.evaluate(() =>
       JSON.stringify(JSON.parse(localStorage.getItem('resume-builder:data:v1'))));
     const before = await read();
@@ -1615,7 +1628,7 @@ test.describe('header alignment', () => {
   });
 
   test('Reset design returns the header to template alignment', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
     await setAlign(page, 'center');
     await page.click('#design-reset');
     await page.waitForTimeout(200);
@@ -1639,7 +1652,7 @@ test.describe('photo and sidebar template', () => {
     await expect(page.locator('#resume .res-avatar')).toHaveCount(0);
   });
 
-  test('sample contains the approved WebP photo but keeps the avatar off', async ({ page }) => {
+  test('sample Sidebar shows its WebP photo while the header-avatar setting is off', async ({ page }) => {
     await openWithSample(page);
     const photo = await page.evaluate(() =>
       JSON.parse(localStorage.getItem('resume-builder:data:v1')).photo);
@@ -1648,11 +1661,14 @@ test.describe('photo and sidebar template', () => {
     await expect(page.locator('#photo-preview')).toBeVisible();
     await expect(page.locator('#photo-pick')).toHaveText('Change photo');
     await expect(page.locator('[data-avatar="off"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('#resume .res-avatar')).toHaveCount(0);
+    await expect(page.locator('#resume .res-avatar')).toHaveCount(1); // Sidebar always shows the rail photo
   });
 
   test('avatar toggle renders and persists after reload', async ({ page }) => {
     await openWithSample(page);
+    await page.selectOption('#template-select', 'modern');
+    await page.waitForTimeout(200);
+    await expect(page.locator('#resume .res-avatar')).toHaveCount(0);
     await page.evaluate(() => { document.querySelector('#design-card').open = true; });
     await page.locator('[data-avatar="on"]').click();
     await page.waitForTimeout(700);

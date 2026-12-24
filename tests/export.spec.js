@@ -11,6 +11,12 @@ const {
   isPng, pngSize, isPdf, pdfPageCount, isZip, readZip, isSvg
 } = require('./helpers');
 
+const openWithModernSample = async (page) => {
+  await openWithSample(page);
+  await page.selectOption('#template-select', 'modern');
+  await page.waitForTimeout(600);
+};
+
 async function openWithTestHighlights(page) {
   await openWithSample(page);
   await page.evaluate(() => {
@@ -76,7 +82,7 @@ test.describe('SVG export', () => {
   });
 
   test('preserves the resume content as selectable text', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
     const file = await exportAs(page, 'svg');
     const text = file.buffer.toString('utf8');
 
@@ -467,9 +473,9 @@ test.describe('rich text in exports', () => {
     await openWithSample(page);
 
     expect(crypto.createHash('sha256').update((await exportAs(page, 'svg')).buffer).digest('hex'))
-      .toBe('621c3c3911e160751935a7054a90d0db1ef456f68c9e25d640991af05ae78f8e');
+      .toBe('df6c66ea0d0503e14e3209485e1e38fbd231eae140b6b5d60cd7922000b86eab');
     expect(crypto.createHash('sha256').update((await exportAs(page, 'png')).buffer).digest('hex'))
-      .toBe('dd73a2c8d62002be1a8a19cc9a183668234232d9c63451876f3897a2539efe91');
+      .toBe('69cee7a9204ca202b5fde5848e06c80fa6a5379e373c8af6946ca4a62cecf874');
 
     const zip = readZip((await exportAs(page, 'docx')).buffer);
     expect(crypto.createHash('sha256').update(zip['word/document.xml']).digest('hex'))
@@ -550,7 +556,7 @@ test.describe('section visibility in exports', () => {
   });
 
   test('hiding every section still exports the header', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
 
     for (const key of ['summary', 'experience', 'education', 'skills', 'projects']) {
       await hide(page, key);
@@ -583,11 +589,11 @@ test.describe('section visibility in exports', () => {
 
     const svg = await exportAs(page, 'svg');
     expect(crypto.createHash('sha256').update(svg.buffer).digest('hex'))
-      .toBe('621c3c3911e160751935a7054a90d0db1ef456f68c9e25d640991af05ae78f8e');
+      .toBe('df6c66ea0d0503e14e3209485e1e38fbd231eae140b6b5d60cd7922000b86eab');
 
     const png = await exportAs(page, 'png');
     expect(crypto.createHash('sha256').update(png.buffer).digest('hex'))
-      .toBe('dd73a2c8d62002be1a8a19cc9a183668234232d9c63451876f3897a2539efe91');
+      .toBe('69cee7a9204ca202b5fde5848e06c80fa6a5379e373c8af6946ca4a62cecf874');
 
     const docx = await exportAs(page, 'docx');
     const zip = readZip(docx.buffer);
@@ -697,10 +703,10 @@ test.describe('design customization in exports', () => {
     await openWithSample(page);
     const svg = await exportAs(page, 'svg');
     expect(crypto.createHash('sha256').update(svg.buffer).digest('hex'))
-      .toBe('621c3c3911e160751935a7054a90d0db1ef456f68c9e25d640991af05ae78f8e');
+      .toBe('df6c66ea0d0503e14e3209485e1e38fbd231eae140b6b5d60cd7922000b86eab');
     const png = await exportAs(page, 'png');
     expect(crypto.createHash('sha256').update(png.buffer).digest('hex'))
-      .toBe('dd73a2c8d62002be1a8a19cc9a183668234232d9c63451876f3897a2539efe91');
+      .toBe('69cee7a9204ca202b5fde5848e06c80fa6a5379e373c8af6946ca4a62cecf874');
 
     const docx = await exportAs(page, 'docx');
     const zip = readZip(docx.buffer);
@@ -840,6 +846,12 @@ test.describe('error handling', () => {
 });
 
 test.describe('header alignment in exports', () => {
+  const openWithModernSample = async (page) => {
+    await openWithSample(page);
+    await page.selectOption('#template-select', 'modern');
+    await page.waitForTimeout(600);
+  };
+
   const setAlign = async (page, value) => {
     await page.evaluate(() => {
       const card = document.querySelector('#design-card');
@@ -857,7 +869,7 @@ test.describe('header alignment in exports', () => {
   };
 
   test('SVG moves the header text when centring is applied', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
     await setAlign(page, 'template');
     const left = svgNameX((await exportAs(page, 'svg')).buffer.toString('utf8'));
 
@@ -869,7 +881,7 @@ test.describe('header alignment in exports', () => {
   });
 
   test('SVG keeps section headings where they were', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
     const headingX = (svg) => {
       const m = svg.match(/<text[^>]*\bx="([\d.]+)"[^>]*>SUMMARY<\/text>/i);
       return m ? parseFloat(m[1]) : null;
@@ -885,7 +897,7 @@ test.describe('header alignment in exports', () => {
   });
 
   test('DOCX centres only the three header paragraphs', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
     await setAlign(page, 'template');
     const left = readZip((await exportAs(page, 'docx')).buffer)['word/document.xml'].toString('utf8');
     expect(left).not.toContain('<w:jc w:val="center"/>');
@@ -904,7 +916,7 @@ test.describe('header alignment in exports', () => {
   });
 
   test('PDF and PNG stay valid in both alignments', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
 
     await setAlign(page, 'template');
     const leftPdf = await exportAs(page, 'pdf');
@@ -935,11 +947,11 @@ test.describe('header alignment in exports', () => {
        resume must not change by a single byte. */
     const svg = await exportAs(page, 'svg');
     expect(crypto.createHash('sha256').update(svg.buffer).digest('hex'))
-      .toBe('621c3c3911e160751935a7054a90d0db1ef456f68c9e25d640991af05ae78f8e');
+      .toBe('df6c66ea0d0503e14e3209485e1e38fbd231eae140b6b5d60cd7922000b86eab');
 
     const png = await exportAs(page, 'png');
     expect(crypto.createHash('sha256').update(png.buffer).digest('hex'))
-      .toBe('dd73a2c8d62002be1a8a19cc9a183668234232d9c63451876f3897a2539efe91');
+      .toBe('69cee7a9204ca202b5fde5848e06c80fa6a5379e373c8af6946ca4a62cecf874');
 
     const docx = readZip((await exportAs(page, 'docx')).buffer);
     expect(crypto.createHash('sha256').update(docx['word/document.xml']).digest('hex'))
@@ -949,7 +961,7 @@ test.describe('header alignment in exports', () => {
   });
 
   test('centring survives the export path in every format', async ({ page }) => {
-    await openWithSample(page);
+    await openWithModernSample(page);
     await setAlign(page, 'center');
 
     for (const format of ['pdf', 'svg', 'png', 'docx']) {
@@ -966,19 +978,19 @@ test.describe('header alignment in exports', () => {
 
 test.describe('photo and sidebar in exports', () => {
   const PIN = {
-    svg: '621c3c3911e160751935a7054a90d0db1ef456f68c9e25d640991af05ae78f8e',
-    png: 'dd73a2c8d62002be1a8a19cc9a183668234232d9c63451876f3897a2539efe91',
+    svg: 'df6c66ea0d0503e14e3209485e1e38fbd231eae140b6b5d60cd7922000b86eab',
+    png: '69cee7a9204ca202b5fde5848e06c80fa6a5379e373c8af6946ca4a62cecf874',
     doc: '421e26113b003574470ecc753fa0f6a5e9a71d7f50892be83be152d4c6ff9947',
     styles: 'be6d6d9f853fc731fe8e23913bad87953e8716e4a793318ae6a4363f67be7232'
   };
   const sha = (buffer) => crypto.createHash('sha256').update(buffer).digest('hex');
 
-  test('photo present with avatar off preserves pinned SVG, PNG and DOCX content', async ({ page }) => {
+  test('Sidebar shows the sample photo regardless of the header-avatar switch', async ({ page }) => {
     await openWithSample(page);
 
     const svg = await exportAs(page, 'svg');
     expect(sha(svg.buffer)).toBe(PIN.svg);
-    expect(svg.buffer.toString('utf8')).not.toContain('<image');
+    expect(svg.buffer.toString('utf8')).toContain('<image href="data:image/webp;base64,');
 
     const png = await exportAs(page, 'png');
     expect(sha(png.buffer)).toBe(PIN.png);
@@ -991,6 +1003,8 @@ test.describe('photo and sidebar in exports', () => {
 
   test('avatar-on SVG embeds the photo and clips it to a circle', async ({ page }) => {
     await openWithSample(page);
+    await page.selectOption('#template-select', 'modern');
+    await page.waitForTimeout(200);
     await page.evaluate(() => { document.querySelector('#design-card').open = true; });
     await page.locator('[data-avatar="on"]').click();
     await page.waitForTimeout(700);
@@ -1003,6 +1017,8 @@ test.describe('photo and sidebar in exports', () => {
 
   test('avatar-on PNG and PDF remain valid and reflect the photo', async ({ page }) => {
     await openWithSample(page);
+    await page.selectOption('#template-select', 'modern');
+    await page.waitForTimeout(200);
     const plainPng = await exportAs(page, 'png');
     await page.evaluate(() => { document.querySelector('#design-card').open = true; });
     await page.locator('[data-avatar="on"]').click();

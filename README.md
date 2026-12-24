@@ -4,9 +4,13 @@ A resume builder that runs entirely in the browser. You fill in a form on the
 left and a print-ready A4 resume updates live on the right. No backend, no build
 step, no runtime dependencies — plain **HTML, CSS and vanilla JavaScript**.
 
-![Resume Builder — dark mode with the night paper](docs/images/screenshot-dark.png)
+![Resume Builder — dark interface with the current sample and live preview](docs/images/screenshot-dark.png)
 
-![Resume Builder — light mode, form and live preview](docs/images/screenshot.png)
+![Resume Builder — light mode with the current sample resume and live preview](docs/images/screenshot.png)
+
+The Load sample data shown here uses the user-provided 416-character professional
+summary and lists **B.Tech in Computer Engineering — RK University, Rajkot, Gujarat,
+India**. The paired dark-mode screenshot above reflects the same current sample.
 
 The header groups the product identity, document settings and application
 actions into three distinct areas:
@@ -381,8 +385,10 @@ object in `app.js`, add a `renderX()` function, and call it from `renderResume()
 
 **Change the sample resume** — edit `js/sample-data.js`; it is plain data with no
 logic. The current sample loads the Sidebar template by default and reflects the
-user's Senior Web Designer role, provided website, LinkedIn URL, professional summary
-and categorized skills; unknown contact details and experience highlights stay empty.
+user's Senior Web Designer role, provided website, LinkedIn URL, exact professional
+summary and categorized skills. Its education entry is B.Tech in Computer
+Engineering at RK University, Rajkot, Gujarat, India. Unknown contact details and
+experience highlights stay empty.
 
 **Retune the dark theme** — every dark colour is in one block:
 `:root[data-theme="dark"]` in `css/style.css`. Nothing else needs touching.

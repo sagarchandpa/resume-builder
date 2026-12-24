@@ -10,6 +10,23 @@
 
 ---
 
+## v1.19.9 — refresh sample documentation and README screenshots
+
+The README and technical reference now describe the current Load sample summary and
+RK University education details. The README's light and dark screenshots have been
+captured again from the current sample so the front-page images no longer show the
+old resume content.
+
+| File | Change | Why |
+| --- | --- | --- |
+| `README.md` | Document the current sample details and identify the updated screenshots | Keep the project front page accurate |
+| `docs/DOCUMENTATION.md` | Specify the B.Tech/RK University education entry and the 416-character default summary | Keep the sample-data reference current |
+| `docs/README.md` | Note that the README screenshots show current sample data | Keep the docs index accurate |
+| `docs/images/screenshot.png`, `docs/images/screenshot-dark.png` | Replace the stale light and dark captures with fresh current-sample screenshots | Show the present Load sample values |
+| `CHANGELOG.md` | Record the documentation and image update | Release history |
+
+---
+
 ## v1.19.8 — update the sample professional summary
 
 Load sample now uses the user-provided professional summary verbatim, replacing the previous summary text. Its 416-character length remains within the existing 450-character limit.

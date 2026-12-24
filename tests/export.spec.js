@@ -95,7 +95,7 @@ test.describe('SVG export', () => {
       expect(text).toContain(category);
     }
     expect(text).toContain('Front-End Developer and Senior Web Designer');
-    expect(text).toContain('continuously expanding technical expertise.');
+    expect(text).toContain('bringing a broader understanding of web');
     expect(text).toContain('B.Tech in Computer Engineering');
     expect(text).toContain('Rajkot, Gujarat, India');
     /* Section headings are uppercased by CSS and must survive as text. */
@@ -473,13 +473,13 @@ test.describe('rich text in exports', () => {
     await openWithSample(page);
 
     expect(crypto.createHash('sha256').update((await exportAs(page, 'svg')).buffer).digest('hex'))
-      .toBe('2da8b2d36fef08b4291e3cd7ded49cec1ba3ac884b7d81f43fef8ab99c2e310a');
+      .toBe('df814cbed0464c1f1f402e02e536bd504ccfa8e5b5ece0052fb2bac3c43bc293');
     expect(crypto.createHash('sha256').update((await exportAs(page, 'png')).buffer).digest('hex'))
-      .toBe('29dde26ef8393298d421aa6598aabe2493986dc7d1d4e749dbf17d290742ae02');
+      .toBe('44adcedbd9bd2af29326f92dbb4e70c10de3c6dbe98ec9101671b4cdadf3624c');
 
     const zip = readZip((await exportAs(page, 'docx')).buffer);
     expect(crypto.createHash('sha256').update(zip['word/document.xml']).digest('hex'))
-      .toBe('e567fb628ddf06171cca267cbec149d34178100adfe2277b8d8bab260b6769e0');
+      .toBe('37c87d243f37ce1ddca3a32c92780494aee0ddb09e6127a5e6e6890029440dc1');
     expect(crypto.createHash('sha256').update(zip['word/numbering.xml']).digest('hex'))
       .toBe('484d5ba794f0f7160097d5abc40776d2812a26c507793ebd4dd3f2cc55b65f8c');
   });
@@ -589,16 +589,16 @@ test.describe('section visibility in exports', () => {
 
     const svg = await exportAs(page, 'svg');
     expect(crypto.createHash('sha256').update(svg.buffer).digest('hex'))
-      .toBe('2da8b2d36fef08b4291e3cd7ded49cec1ba3ac884b7d81f43fef8ab99c2e310a');
+      .toBe('df814cbed0464c1f1f402e02e536bd504ccfa8e5b5ece0052fb2bac3c43bc293');
 
     const png = await exportAs(page, 'png');
     expect(crypto.createHash('sha256').update(png.buffer).digest('hex'))
-      .toBe('29dde26ef8393298d421aa6598aabe2493986dc7d1d4e749dbf17d290742ae02');
+      .toBe('44adcedbd9bd2af29326f92dbb4e70c10de3c6dbe98ec9101671b4cdadf3624c');
 
     const docx = await exportAs(page, 'docx');
     const zip = readZip(docx.buffer);
     expect(crypto.createHash('sha256').update(zip['word/document.xml']).digest('hex'))
-      .toBe('e567fb628ddf06171cca267cbec149d34178100adfe2277b8d8bab260b6769e0');
+      .toBe('37c87d243f37ce1ddca3a32c92780494aee0ddb09e6127a5e6e6890029440dc1');
   });
 
   test('a hidden section comes back in its place in the export', async ({ page }) => {
@@ -703,10 +703,10 @@ test.describe('design customization in exports', () => {
     await openWithSample(page);
     const svg = await exportAs(page, 'svg');
     expect(crypto.createHash('sha256').update(svg.buffer).digest('hex'))
-      .toBe('2da8b2d36fef08b4291e3cd7ded49cec1ba3ac884b7d81f43fef8ab99c2e310a');
+      .toBe('df814cbed0464c1f1f402e02e536bd504ccfa8e5b5ece0052fb2bac3c43bc293');
     const png = await exportAs(page, 'png');
     expect(crypto.createHash('sha256').update(png.buffer).digest('hex'))
-      .toBe('29dde26ef8393298d421aa6598aabe2493986dc7d1d4e749dbf17d290742ae02');
+      .toBe('44adcedbd9bd2af29326f92dbb4e70c10de3c6dbe98ec9101671b4cdadf3624c');
 
     const docx = await exportAs(page, 'docx');
     const zip = readZip(docx.buffer);
@@ -947,15 +947,15 @@ test.describe('header alignment in exports', () => {
        resume must not change by a single byte. */
     const svg = await exportAs(page, 'svg');
     expect(crypto.createHash('sha256').update(svg.buffer).digest('hex'))
-      .toBe('2da8b2d36fef08b4291e3cd7ded49cec1ba3ac884b7d81f43fef8ab99c2e310a');
+      .toBe('df814cbed0464c1f1f402e02e536bd504ccfa8e5b5ece0052fb2bac3c43bc293');
 
     const png = await exportAs(page, 'png');
     expect(crypto.createHash('sha256').update(png.buffer).digest('hex'))
-      .toBe('29dde26ef8393298d421aa6598aabe2493986dc7d1d4e749dbf17d290742ae02');
+      .toBe('44adcedbd9bd2af29326f92dbb4e70c10de3c6dbe98ec9101671b4cdadf3624c');
 
     const docx = readZip((await exportAs(page, 'docx')).buffer);
     expect(crypto.createHash('sha256').update(docx['word/document.xml']).digest('hex'))
-      .toBe('e567fb628ddf06171cca267cbec149d34178100adfe2277b8d8bab260b6769e0');
+      .toBe('37c87d243f37ce1ddca3a32c92780494aee0ddb09e6127a5e6e6890029440dc1');
     expect(crypto.createHash('sha256').update(docx['word/styles.xml']).digest('hex'))
       .toBe('be6d6d9f853fc731fe8e23913bad87953e8716e4a793318ae6a4363f67be7232');
   });
@@ -978,9 +978,9 @@ test.describe('header alignment in exports', () => {
 
 test.describe('photo and sidebar in exports', () => {
   const PIN = {
-    svg: '2da8b2d36fef08b4291e3cd7ded49cec1ba3ac884b7d81f43fef8ab99c2e310a',
-    png: '29dde26ef8393298d421aa6598aabe2493986dc7d1d4e749dbf17d290742ae02',
-    doc: 'e567fb628ddf06171cca267cbec149d34178100adfe2277b8d8bab260b6769e0',
+    svg: 'df814cbed0464c1f1f402e02e536bd504ccfa8e5b5ece0052fb2bac3c43bc293',
+    png: '44adcedbd9bd2af29326f92dbb4e70c10de3c6dbe98ec9101671b4cdadf3624c',
+    doc: '37c87d243f37ce1ddca3a32c92780494aee0ddb09e6127a5e6e6890029440dc1',
     styles: 'be6d6d9f853fc731fe8e23913bad87953e8716e4a793318ae6a4363f67be7232'
   };
   const sha = (buffer) => crypto.createHash('sha256').update(buffer).digest('hex');

@@ -10,6 +10,19 @@
 
 ---
 
+## v1.19.8 — update the sample professional summary
+
+Load sample now uses the user-provided professional summary verbatim, replacing the previous summary text. Its 416-character length remains within the existing 450-character limit.
+
+| File | Change | Why |
+| --- | --- | --- |
+| `js/sample-data.js` | Replace the sample summary with the supplied text | Use the requested default wording |
+| `tests/regression.spec.js` | Assert the exact summary and character count | Guard the Load sample default |
+| `tests/export.spec.js` | Refresh sample SVG, PNG, and DOCX hashes | Reflect the changed exported summary |
+| `CHANGELOG.md` | Record the update | Release history |
+
+---
+
 ## v1.19.7 — add RK University to sample education
 
 Load sample now includes the user's college, RK University in Rajkot, in the

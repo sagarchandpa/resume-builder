@@ -30,11 +30,11 @@ window.SAMPLE_RESUME = {
   },
 
   summary:
-    'Front-End Developer and Senior Web Designer with professional experience building ' +
-    'responsive web interfaces and interactive web applications. Skilled in JavaScript, ' +
-    'HTML, CSS, Angular, TypeScript, jQuery and DevExtreme, with additional experience in ' +
-    'backend technologies and database systems. Interested in developing maintainable, ' +
-    'user-focused applications and continuously expanding technical expertise.',
+    'Front-End Developer and Senior Web Designer with professional experience in developing ' +
+    'responsive web interfaces and interactive applications. Experienced in JavaScript, TypeScript, ' +
+    'Angular, jQuery, DevExtreme and Bootstrap, with a strong foundation in HTML, CSS and UI ' +
+    'implementation. Also familiar with backend development and database technologies, bringing a ' +
+    'broader understanding of web application development.',
 
   experience: [
     {

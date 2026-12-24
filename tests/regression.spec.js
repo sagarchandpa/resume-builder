@@ -29,8 +29,8 @@ test.describe('editor', () => {
     await expect(page.locator('#resume .res-contact a[href="https://linkedin.com/in/sagarchandpa"]')).toHaveCount(1);
     expect(saved.personal.email).toBe('');
     expect(saved.template).toBe('sidebar');
-    expect(saved.summary).toBe('Front-End Developer and Senior Web Designer with professional experience building responsive web interfaces and interactive web applications. Skilled in JavaScript, HTML, CSS, Angular, TypeScript, jQuery and DevExtreme, with additional experience in backend technologies and database systems. Interested in developing maintainable, user-focused applications and continuously expanding technical expertise.');
-    expect(await page.locator('[data-counter-for="summary"]').textContent()).toBe('405 / 450 characters');
+    expect(saved.summary).toBe('Front-End Developer and Senior Web Designer with professional experience in developing responsive web interfaces and interactive applications. Experienced in JavaScript, TypeScript, Angular, jQuery, DevExtreme and Bootstrap, with a strong foundation in HTML, CSS and UI implementation. Also familiar with backend development and database technologies, bringing a broader understanding of web application development.');
+    expect(await page.locator('[data-counter-for="summary"]').textContent()).toBe('416 / 450 characters');
     expect((await page.locator('[data-counter-for="summary"]').getAttribute('style')) || '').not.toContain('#c2382f');
     expect(saved.education[0]).toMatchObject({
       degree: 'B.Tech in Computer Engineering',

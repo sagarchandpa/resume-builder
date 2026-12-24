@@ -32,6 +32,16 @@ test.describe('editor', () => {
     expect(saved.summary).toBe('Front-End Developer and Senior Web Designer with professional experience building responsive web interfaces and interactive web applications. Skilled in JavaScript, HTML, CSS, Angular, TypeScript, jQuery and DevExtreme, with additional experience in backend technologies and database systems. Interested in developing maintainable, user-focused applications and continuously expanding technical expertise.');
     expect(await page.locator('[data-counter-for="summary"]').textContent()).toBe('405 / 450 characters');
     expect((await page.locator('[data-counter-for="summary"]').getAttribute('style')) || '').not.toContain('#c2382f');
+    expect(saved.education[0]).toMatchObject({
+      degree: 'B.Tech in Computer Engineering',
+      school: 'RK University',
+      location: 'Rajkot, Gujarat, India',
+      start: '',
+      end: '2023',
+      details: ''
+    });
+    await expect(page.locator('#resume')).toContainText('RK University');
+    await expect(page.locator('#resume')).toContainText('Rajkot, Gujarat, India');
     expect(saved.skills).toEqual([
       { category: 'Front-End', items: 'HTML, CSS, JavaScript, TypeScript' },
       { category: 'Frameworks', items: 'Angular, Bootstrap' },

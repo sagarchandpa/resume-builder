@@ -473,13 +473,13 @@ test.describe('rich text in exports', () => {
     await openWithSample(page);
 
     expect(crypto.createHash('sha256').update((await exportAs(page, 'svg')).buffer).digest('hex'))
-      .toBe('df6c66ea0d0503e14e3209485e1e38fbd231eae140b6b5d60cd7922000b86eab');
+      .toBe('2da8b2d36fef08b4291e3cd7ded49cec1ba3ac884b7d81f43fef8ab99c2e310a');
     expect(crypto.createHash('sha256').update((await exportAs(page, 'png')).buffer).digest('hex'))
-      .toBe('69cee7a9204ca202b5fde5848e06c80fa6a5379e373c8af6946ca4a62cecf874');
+      .toBe('29dde26ef8393298d421aa6598aabe2493986dc7d1d4e749dbf17d290742ae02');
 
     const zip = readZip((await exportAs(page, 'docx')).buffer);
     expect(crypto.createHash('sha256').update(zip['word/document.xml']).digest('hex'))
-      .toBe('421e26113b003574470ecc753fa0f6a5e9a71d7f50892be83be152d4c6ff9947');
+      .toBe('e567fb628ddf06171cca267cbec149d34178100adfe2277b8d8bab260b6769e0');
     expect(crypto.createHash('sha256').update(zip['word/numbering.xml']).digest('hex'))
       .toBe('484d5ba794f0f7160097d5abc40776d2812a26c507793ebd4dd3f2cc55b65f8c');
   });
@@ -589,16 +589,16 @@ test.describe('section visibility in exports', () => {
 
     const svg = await exportAs(page, 'svg');
     expect(crypto.createHash('sha256').update(svg.buffer).digest('hex'))
-      .toBe('df6c66ea0d0503e14e3209485e1e38fbd231eae140b6b5d60cd7922000b86eab');
+      .toBe('2da8b2d36fef08b4291e3cd7ded49cec1ba3ac884b7d81f43fef8ab99c2e310a');
 
     const png = await exportAs(page, 'png');
     expect(crypto.createHash('sha256').update(png.buffer).digest('hex'))
-      .toBe('69cee7a9204ca202b5fde5848e06c80fa6a5379e373c8af6946ca4a62cecf874');
+      .toBe('29dde26ef8393298d421aa6598aabe2493986dc7d1d4e749dbf17d290742ae02');
 
     const docx = await exportAs(page, 'docx');
     const zip = readZip(docx.buffer);
     expect(crypto.createHash('sha256').update(zip['word/document.xml']).digest('hex'))
-      .toBe('421e26113b003574470ecc753fa0f6a5e9a71d7f50892be83be152d4c6ff9947');
+      .toBe('e567fb628ddf06171cca267cbec149d34178100adfe2277b8d8bab260b6769e0');
   });
 
   test('a hidden section comes back in its place in the export', async ({ page }) => {
@@ -703,10 +703,10 @@ test.describe('design customization in exports', () => {
     await openWithSample(page);
     const svg = await exportAs(page, 'svg');
     expect(crypto.createHash('sha256').update(svg.buffer).digest('hex'))
-      .toBe('df6c66ea0d0503e14e3209485e1e38fbd231eae140b6b5d60cd7922000b86eab');
+      .toBe('2da8b2d36fef08b4291e3cd7ded49cec1ba3ac884b7d81f43fef8ab99c2e310a');
     const png = await exportAs(page, 'png');
     expect(crypto.createHash('sha256').update(png.buffer).digest('hex'))
-      .toBe('69cee7a9204ca202b5fde5848e06c80fa6a5379e373c8af6946ca4a62cecf874');
+      .toBe('29dde26ef8393298d421aa6598aabe2493986dc7d1d4e749dbf17d290742ae02');
 
     const docx = await exportAs(page, 'docx');
     const zip = readZip(docx.buffer);
@@ -947,15 +947,15 @@ test.describe('header alignment in exports', () => {
        resume must not change by a single byte. */
     const svg = await exportAs(page, 'svg');
     expect(crypto.createHash('sha256').update(svg.buffer).digest('hex'))
-      .toBe('df6c66ea0d0503e14e3209485e1e38fbd231eae140b6b5d60cd7922000b86eab');
+      .toBe('2da8b2d36fef08b4291e3cd7ded49cec1ba3ac884b7d81f43fef8ab99c2e310a');
 
     const png = await exportAs(page, 'png');
     expect(crypto.createHash('sha256').update(png.buffer).digest('hex'))
-      .toBe('69cee7a9204ca202b5fde5848e06c80fa6a5379e373c8af6946ca4a62cecf874');
+      .toBe('29dde26ef8393298d421aa6598aabe2493986dc7d1d4e749dbf17d290742ae02');
 
     const docx = readZip((await exportAs(page, 'docx')).buffer);
     expect(crypto.createHash('sha256').update(docx['word/document.xml']).digest('hex'))
-      .toBe('421e26113b003574470ecc753fa0f6a5e9a71d7f50892be83be152d4c6ff9947');
+      .toBe('e567fb628ddf06171cca267cbec149d34178100adfe2277b8d8bab260b6769e0');
     expect(crypto.createHash('sha256').update(docx['word/styles.xml']).digest('hex'))
       .toBe('be6d6d9f853fc731fe8e23913bad87953e8716e4a793318ae6a4363f67be7232');
   });
@@ -978,9 +978,9 @@ test.describe('header alignment in exports', () => {
 
 test.describe('photo and sidebar in exports', () => {
   const PIN = {
-    svg: 'df6c66ea0d0503e14e3209485e1e38fbd231eae140b6b5d60cd7922000b86eab',
-    png: '69cee7a9204ca202b5fde5848e06c80fa6a5379e373c8af6946ca4a62cecf874',
-    doc: '421e26113b003574470ecc753fa0f6a5e9a71d7f50892be83be152d4c6ff9947',
+    svg: '2da8b2d36fef08b4291e3cd7ded49cec1ba3ac884b7d81f43fef8ab99c2e310a',
+    png: '29dde26ef8393298d421aa6598aabe2493986dc7d1d4e749dbf17d290742ae02',
+    doc: 'e567fb628ddf06171cca267cbec149d34178100adfe2277b8d8bab260b6769e0',
     styles: 'be6d6d9f853fc731fe8e23913bad87953e8716e4a793318ae6a4363f67be7232'
   };
   const sha = (buffer) => crypto.createHash('sha256').update(buffer).digest('hex');

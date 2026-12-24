@@ -3,7 +3,7 @@
    A realistic resume used by the "Load sample" button.
    Pure data only — no logic here, so it is easy to edit or replace.
 
-   Only confirmed information is filled in. School, email, phone, grades,
+   Only confirmed information is filled in. Email, phone, grades,
    responsibilities and achievements are not provided, so those fields stay
    empty rather than being invented — the app skips empty parts.
    ========================================================================== */
@@ -50,8 +50,8 @@ window.SAMPLE_RESUME = {
   education: [
     {
       degree: 'B.Tech in Computer Engineering',
-      school: '',
-      location: 'Gujarat, India',
+      school: 'RK University',
+      location: 'Rajkot, Gujarat, India',
       start: '',
       end: '2023',
       details: ''

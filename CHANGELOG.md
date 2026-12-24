@@ -10,6 +10,21 @@
 
 ---
 
+## v1.19.7 — add RK University to sample education
+
+Load sample now includes the user's college, RK University in Rajkot, in the
+existing B.Tech education entry. No dates, grades, or additional credentials
+were added.
+
+| File | Change | Why |
+| --- | --- | --- |
+| `js/sample-data.js` | Set the education school to RK University and its location to Rajkot, Gujarat, India | Add the confirmed college details |
+| `tests/regression.spec.js` | Verify the saved education data and rendered university/location | Guard the Load sample defaults |
+| `docs/DOCUMENTATION.md` | Update the sample-data description | Reflect the confirmed school information |
+| `CHANGELOG.md` | Record the update | Release history |
+
+---
+
 ## v1.19.6 — use Sidebar as the sample default
 
 Load sample now opens in the Sidebar layout shown in the user's reference image.

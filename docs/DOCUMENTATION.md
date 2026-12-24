@@ -59,9 +59,11 @@ Two behaviour hooks matter:
 ### `js/sample-data.js`
 Exports `window.SAMPLE_RESUME`: a realistic resume object. Data only, no logic.
 Loaded before `app.js`, so `app.js` can read it. It holds confirmed profile
-information; unknown optional fields such as email, phone and school stay empty,
-and the renderer skips them rather than printing blanks. The sample's current
-role, employer, location, dates, website, LinkedIn URL, professional summary and categorized skills are user-provided details. Load sample defaults to the Sidebar template.
+information; unknown optional fields such as email and phone stay empty, and the
+renderer skips them rather than printing blanks. The education entry names RK
+University in Rajkot. The sample's current role, employer, location, dates,
+website, LinkedIn URL, professional summary and categorized skills are
+user-provided details. Load sample defaults to the Sidebar template.
 
 ### `js/app.js`
 An IIFE (`(function(){ 'use strict'; … })()`) so nothing leaks to global scope

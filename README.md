@@ -4,13 +4,11 @@ A resume builder that runs entirely in the browser. You fill in a form on the
 left and a print-ready A4 resume updates live on the right. No backend, no build
 step, no runtime dependencies — plain **HTML, CSS and vanilla JavaScript**.
 
-![Resume Builder — dark interface with the current sample and live preview](docs/images/screenshot-dark.png)
+![Resume Builder — dark interface and Night-paper resume with the current sample](docs/images/screenshot-dark.png)
 
-![Resume Builder — light mode with the current sample resume and live preview](docs/images/screenshot.png)
-
-The Load sample data shown here uses the user-provided 416-character professional
-summary and lists **B.Tech in Computer Engineering — RK University, Rajkot, Gujarat,
-India**. The paired dark-mode screenshot above reflects the same current sample.
+The Load sample shown here uses the user's 416-character professional summary and
+lists **B.Tech in Computer Engineering — RK University, Rajkot, Gujarat, India**.
+Both the editor and resume page are shown in dark mode.
 
 The header groups the product identity, document settings and application
 actions into three distinct areas:

@@ -38,10 +38,10 @@ ruled out, how it is tested, and what was not verified.
 | --- | --- |
 | [`PACKAGING.md`](PACKAGING.md) | The Full Project ZIP contract, and how the packaging tool applies it |
 
-`images/` holds every screenshot these documents use. The paired `screenshot.png`
-and `screenshot-dark.png` images at the top of the main README are refreshed from
-the current Load sample data, including its supplied professional summary and RK
-University education entry.
+`images/` holds every screenshot these documents use. The main README has one
+full-page screenshot, `screenshot-dark.png`, captured from the current Load sample
+with both the interface and the resume paper in Night mode. It includes the
+supplied professional summary and RK University education entry.
 
 ---
 

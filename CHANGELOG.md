@@ -10,6 +10,22 @@
 
 ---
 
+## v1.19.10 — use one dark README screenshot
+
+The README now shows one main application screenshot: the current sample with both
+the interface and resume page in dark mode, including the Night paper view. The
+separate light-mode main screenshot has been removed.
+
+| File | Change | Why |
+| --- | --- | --- |
+| `README.md` | Keep one main screenshot and describe its Night paper view | Avoid duplicate light/dark app captures |
+| `docs/README.md` | Document the single current main screenshot | Keep the image index accurate |
+| `docs/images/screenshot-dark.png` | Recapture the current sample with dark UI and Night paper | Make both the interface and resume page dark |
+| `docs/images/screenshot.png` | Remove the duplicate light-mode main screenshot | Keep only one main-page capture |
+| `CHANGELOG.md` | Record the update | Release history |
+
+---
+
 ## v1.19.9 — refresh sample documentation and README screenshots
 
 The README and technical reference now describe the current Load sample summary and
